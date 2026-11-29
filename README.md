@@ -1,15 +1,16 @@
-# DNS Switcher AI+ 1.1.8.1
+# DNS Switcher AI+ 1.1.9
 
 Windows-приложение для подбора DNS/SNI-маршрутов к ChatGPT, Gemini, Claude, Spotify, Google Antigravity, Grok, DeepL и другим сервисам. Тёмный интерфейс, избранное, связанные домены и системный трей.
 
 ![Интерфейс](docs/screenshot.png)
 
-## Что нового в 1.1.8.1
+## Что нового в 1.1.9
 
 - **Google Antigravity — адрес `31.31.207.68` и защита от прямых адресов Google:**
-  - `31.31.207.68` добавлен в кандидаты `DNS-AI` строго для `daily-cloudcode-pa.googleapis.com` и `cloudcode-pa.googleapis.com` (без подмешивания к `aicode.googleapis.com` и другим доменам, где у этого узла не совпадает TLS-сертификат).
+  - `31.31.207.68` добавлен в кандидаты `DNS-AI` строго для `daily-cloudcode-pa.googleapis.com` и `cloudcode-pa.googleapis.com` (без подмешивания к `aicode.googleapis.com`, `antigravity-pa.googleapis.com` и `antigravity.googleapis.com`, где у этого узла не совпадает TLS-сертификат).
   - Фильтрация нативных IP через встроенные публичные DoH (`Cloudflare / Google / Quad9`) теперь работает, даже если публичные резолверы выключены в настройках, и исключает прямой откат `antigravity` на системный DNS/Google IP.
   - Синхронизировано сохранение `active_routes.ip`, `domain_ips`, `checks` и `hosts` при быстром подтверждении и ручном применении маршрута, а также уточнена граница проверки: `HTTP 404 + TLS` подтверждает транспорт до API, но не авторизованный вызов модели в IDE.
+- **Автообновление:** парсер версий (`version_tuple`) теперь поддерживает и 4-компонентные версии (`1.1.9.1` и т.п.) для будущих патч-релизов.
 
 ## Что нового в 1.1.8
 
@@ -47,7 +48,7 @@ Windows-приложение для подбора DNS/SNI-маршрутов к
 
 Portable EXE: [Releases](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest). Установка не требуется; Windows запросит права администратора.
 
-Текущая версия — **1.1.8.1**.
+Текущая версия — **1.1.9**.
 
 ## Использование
 
