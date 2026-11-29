@@ -16,7 +16,7 @@ import httpx
 from PySide6.QtCore import QThread, Signal
 from core.network import Cancellation, Cancelled
 
-VERSION = '1.1.8'
+VERSION = '1.1.8.1'
 REPOSITORY = 'pryanus/dns-switcher-ai-plus'
 ASSET_NAME = 'DNS_Switcher_AI_Plus.exe'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
@@ -26,9 +26,12 @@ CDN_HOSTS = {'github.com', 'release-assets.githubusercontent.com',
 
 
 def version_tuple(value):
-    if not isinstance(value, str) or not re.fullmatch(r'v?\d+\.\d+\.\d+', value):
+    if not isinstance(value, str) or not re.fullmatch(r'v?\d+\.\d+\.\d+(?:\.\d+)?', value):
         raise ValueError('Неподдерживаемый номер версии')
-    return tuple(map(int, value.lstrip('v').split('.')))
+    parts = [int(part) for part in value.lstrip('v').split('.')]
+    while len(parts) < 4:
+        parts.append(0)
+    return tuple(parts)
 
 
 def validate_download_url(url, initial=False):

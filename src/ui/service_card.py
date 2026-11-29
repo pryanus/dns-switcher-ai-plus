@@ -210,7 +210,7 @@ class ServiceCard(QWidget):
                         'UNKNOWN': ('Не удалось проверить', '#aaaab2')}.get(status, ('', '#aaaab2'))
         if self.route_info.get('suggested'):
             label, color = 'Найден маршрут', '#79adff'
-        if self.route_info.get('route_message') and status != 'OK':
+        if self.route_info.get('route_message') and (status != 'OK' or not self.route_info.get('confirmed')):
             label = self.route_info['route_message']
         self.feedback_row.setVisible(True)
         self.next_btn.setEnabled(self.service.routing_mode == 'geo')

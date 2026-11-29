@@ -104,8 +104,13 @@ class DnsAiProvider(BaseProvider):
         clean_d = domain.strip().lower()
         cached = self._ip_cache.get(clean_d, [])
         ips = list(self.resolve_domain_doh(clean_d) or cached)
-        if (clean_d.endswith(("-cloudcode-pa.googleapis.com", "antigravity-pa.googleapis.com",
-                              "antigravity.googleapis.com", "antigravity.google", "antigravity-unleash.goog"))
+        # 31.31.207.68 подтверждён для cloudcode-pa/daily-cloudcode-pa, но проваливает TLS на aicode/antigravity-pa/antigravity.googleapis.com.
+        if clean_d in ("cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com"):
+            if "31.31.207.68" not in ips:
+                ips.append("31.31.207.68")
+        if ((clean_d == "cloudcode-pa.googleapis.com" or
+             clean_d.endswith(("-cloudcode-pa.googleapis.com", "antigravity-pa.googleapis.com",
+                               "antigravity.googleapis.com", "antigravity.google", "antigravity-unleash.goog")))
                 and "31.58.216.201" not in ips):
             ips.append("31.58.216.201")
 

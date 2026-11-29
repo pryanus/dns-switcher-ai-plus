@@ -152,7 +152,24 @@ class VerificationWorker(QThread):
         return results
 
     DIRECT_PREFERRED = {'camel', 'make', 'trae', 'hume', 'adobe', 'framer', 'imgur'}
-    DIRECT_EXCLUDED = {'gemini', 'aistudio', 'stitch', 'githubcopilot'}
+    DIRECT_EXCLUDED = {'gemini', 'aistudio', 'stitch', 'githubcopilot', 'antigravity'}
+
+    def _infer_provider_name(self, domain, ip, active=None, default='Из hosts'):
+        if active and active.get('ip') == ip and active.get('provider_name'):
+            return active['provider_name']
+        if active:
+            for row in active.get('checks', []) or []:
+                if isinstance(row, dict) and row.get('domain') == domain and row.get('ip') == ip and row.get('provider'):
+                    return row['provider']
+        for provider in self.provider_manager.list_providers():
+            cached = getattr(provider, '_domain_ips', getattr(provider, '_ip_cache', {}))
+            if ip in cached.get(domain, []):
+                return provider.name
+        if domain in ('cloudcode-pa.googleapis.com', 'daily-cloudcode-pa.googleapis.com') and ip == '31.31.207.68':
+            dns_ai = self.provider_manager.get_provider('dns-ai')
+            if dns_ai:
+                return dns_ai.name
+        return default
 
     def _domain_route(self, check, selected, entries, current=False, required=True, service_id=None, direct=False):
         domain, path, label, codes = check
@@ -163,6 +180,8 @@ class VerificationWorker(QThread):
             candidates = [CandidateIP(ip, 'current', 'Из hosts') for ip in entries.get(domain, []) or self._resolve(domain)]
         else:
             candidates = self.provider_manager.get_candidates(domain, self.cancellation)
+            if self.forced and selected and selected.ip not in {c.ip for c in candidates}:
+                candidates = [CandidateIP(selected.ip, selected.provider_id, selected.provider_name)] + list(candidates)
         key = (domain, path, tuple(c.ip for c in candidates), tuple(codes))
         if key not in self._domain_pools:
             self._domain_pools[key] = self._test_pool(candidates, domain, path, codes, service_id)
@@ -258,23 +277,40 @@ class VerificationWorker(QThread):
                     good = None
             if good:
                 active = dict(self.storage.get_active_route(service.id) or {})
-                provider_name = active.get('provider_name') if active.get('ip') == good.ip else None
-                if not provider_name:
-                    for provider in self.provider_manager.list_providers():
-                        cached = getattr(provider, '_domain_ips', getattr(provider, '_ip_cache', {}))
-                        if good.ip in cached.get(service.primary_domain, []):
-                            provider_name = provider.name
-                            break
-                provider_name = provider_name or ('Из hosts' if current_ips else 'Системный DNS')
+                provider_name = self._infer_provider_name(
+                    service.primary_domain, good.ip, active,
+                    'Из hosts' if current_ips else 'Системный DNS')
                 good.status = ServiceStatus.OK
                 good.applied = False
                 good.is_current = True
                 good.confirmable = True
-                good.details = 'Сетевые узлы отвечают; работа аккаунта без авторизации не подтверждена. ' + good.details
+                confirmed_now = bool(active.get('confirmed') and active.get('ip') == good.ip)
+                if service.id == 'antigravity':
+                    good.route_message = 'HTTPS отвечает · модель не проверена'
+                    good.details = account_note(service.id) + '\n' + good.details
+                else:
+                    good.details = 'Сетевые узлы отвечают; работа аккаунта без авторизации не подтверждена. ' + good.details
                 if current_ips:
+                    actual_domain_ips = {d: entries[d][0] for d in service.domains if entries.get(d)}
+                    actual_domain_ips[service.primary_domain] = good.ip
+                    confirmed_now = confirmed_now and (active.get('domain_ips') == actual_domain_ips)
+                    current_checks = [dict(
+                        domain=service.primary_domain, label=primary[2], ok=True,
+                        ip=good.ip, provider=provider_name, details=good.details)]
+                    for row in critical:
+                        if not row:
+                            continue
+                        row_copy = dict(row)
+                        in_hosts = bool(entries.get(row_copy['domain']))
+                        default_src = 'Из hosts' if in_hosts else 'Системный DNS'
+                        if row_copy.get('provider') in ('', 'Из hosts'):
+                            row_copy['provider'] = self._infer_provider_name(
+                                row_copy['domain'], row_copy.get('ip', ''), active, default_src)
+                        current_checks.append(row_copy)
                     active.update(ip=good.ip, provider_name=provider_name, status='OK',
                         latency_ms=good.latency_ms, network_ok=True, confirmable=True,
-                        checked_at=time.time(), details=good.details)
+                        confirmed=confirmed_now, domain_ips=actual_domain_ips,
+                        checks=current_checks, checked_at=time.time(), details=good.details)
                     self.storage.config.active_routes[service.id] = active
                     self.storage.save_config()
                 self.service_result.emit(service.id, good, provider_name)
@@ -449,7 +485,9 @@ class VerificationWorker(QThread):
         best.skipped_count = len(pool) - best.checked_count
         best.remaining_count = 0
         best.browser_required = browser_required
-        best.route_message = 'Нужна браузерная проверка' if browser_required else ''
+        best.route_message = ('Нужна браузерная проверка' if browser_required
+                              else ('HTTPS отвечает · модель не проверена'
+                                    if service.id == 'antigravity' else ''))
         best.outcome = (f"{current_ip or 'Системный DNS'} → {selected.ip}" if self.auto_fix else selected.ip)
         best.outcome += f' · проверено {sum(probe is not None for probe in results)} из {len(pool)} адресов'
         best.details = '\n'.join(r['label'] + ': ' + ('Cloudflare: доступ к функциям не подтверждён'
@@ -458,11 +496,15 @@ class VerificationWorker(QThread):
         best.details += '\n' + account_note(service.id)
         if conflicts:
             best.details += '\nКонфликт с другими строками hosts: ' + ', '.join(conflicts) + '. Приоритет IP не гарантирован.'
-        if self.auto_fix or current_ip:
+        if self.auto_fix or (current_ip and selected.ip in current_ips):
+            persisted_domain_ips = mappings if self.auto_fix else {
+                **{d: entries[d][0] for d in service.domains if entries.get(d)},
+                **mappings,
+            }
             self.storage.set_active_route(service.id, selected.ip, selected.provider_name,
                                           best.status.value, best.latency_ms)
             route = self.storage.get_active_route(service.id)
-            route.update(domain_ips=mappings, details=best.details,
+            route.update(domain_ips=persisted_domain_ips, details=best.details,
                          checks=report, confirmable=best.confirmable, confirmed=confirmed and not browser_required)
             self.storage.save_config()
         self.service_result.emit(service.id, best, selected.provider_name)

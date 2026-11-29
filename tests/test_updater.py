@@ -22,6 +22,10 @@ class Updates(unittest.TestCase):
     def test_numeric_versions(self):
         self.assertTrue(parse_release(self.info(), '1.5.0')['available'])
         self.assertFalse(parse_release(self.info(), '1.10.0')['available'])
+        rel_patch = dict(self.info(), tag_name='v1.1.8.1')
+        rel_patch['assets'][0]['browser_download_url'] = f'https://github.com/{REPOSITORY}/releases/download/v1.1.8.1/{ASSET_NAME}'
+        self.assertTrue(parse_release(rel_patch, '1.1.8')['available'])
+        self.assertFalse(parse_release(rel_patch, '1.1.8.1')['available'])
 
     def test_rebuilt_release_with_same_number_is_detected(self):
         release = self.info()

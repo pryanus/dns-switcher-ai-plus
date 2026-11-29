@@ -183,6 +183,32 @@ class TestProviders(unittest.TestCase):
             geo_res = ServiceVerifier.verify_candidate('161.104.89.59', 'generativelanguage.googleapis.com', path='/v1beta/models', accepted_codes=(401,))
             self.assertEqual(geo_res.status, ServiceStatus.DEAD)
 
+    def test_dns_ai_antigravity_candidates_are_scoped_per_domain(self):
+        manager = ProviderManager()
+        dns_ai = manager.get_provider('dns-ai')
+        with patch.object(dns_ai, 'resolve_domain_doh', return_value=[]):
+            self.assertIn('31.31.207.68', [c.ip for c in dns_ai.fetch_candidates('daily-cloudcode-pa.googleapis.com')])
+            self.assertIn('31.31.207.68', [c.ip for c in dns_ai.fetch_candidates('cloudcode-pa.googleapis.com')])
+            for excluded in ('aicode.googleapis.com', 'antigravity-pa.googleapis.com', 'antigravity.googleapis.com'):
+                self.assertNotIn('31.31.207.68', [c.ip for c in dns_ai.fetch_candidates(excluded)])
+
+    def test_origin_ips_filtered_even_when_public_dns_providers_are_disabled(self):
+        manager = ProviderManager()
+        for pid in manager.PUBLIC_DNS_IDS:
+            manager.set_provider_enabled(pid, False)
+        for pid in ('geohide-ru', 'geohide-eu', 'geohide-us', 'zapret-dns', 'malw-dns'):
+            manager.set_provider_enabled(pid, False)
+        manager.set_provider_enabled('geodema-dns', True)
+        manager.set_provider_enabled('dns-ai', True)
+        geodema = manager.get_provider('geodema-dns')
+        dns_ai = manager.get_provider('dns-ai')
+        with patch.object(CustomProvider, '_resolve_doh', return_value=['172.217.112.4']), \
+             patch.object(geodema, 'fetch_candidates', return_value=[CandidateIP('172.217.112.4', 'geodema-dns', 'Geodema DNS')]), \
+             patch.object(dns_ai, 'resolve_domain_doh', return_value=[]):
+            cands = manager.get_candidates('daily-cloudcode-pa.googleapis.com')
+        self.assertNotIn('172.217.112.4', [c.ip for c in cands])
+        self.assertEqual([c.ip for c in cands], ['31.31.207.68', '31.58.216.201'])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -815,6 +815,83 @@ class Regressions(unittest.TestCase):
         self.assertEqual(result.redirect_checks[0]['ip'], '8.8.4.4')
         self.assertEqual(len(result.redirect_attempts), 2)
 
+    def test_antigravity_excluded_from_direct_and_keeps_hosts_consistent(self):
+        from core.catalog import Catalog
+        antigravity = Catalog().get_service('antigravity')
+        self.assertIn('antigravity', VerificationWorker.DIRECT_EXCLUDED)
+
+        # 1. Быстрая проверка текущего hosts перезаписывает устаревшие domain_ips и checks в active_routes
+        self.hosts.write_text(
+            '31.31.207.68 daily-cloudcode-pa.googleapis.com\n'
+            '31.31.207.68 cloudcode-pa.googleapis.com\n'
+            '193.233.112.68 antigravity.google\n',
+            encoding='utf-8',
+        )
+        self.storage.set_active_route('antigravity', '31.31.207.68', 'DNS-AI', 'OK', 100)
+        stale_checks = [dict(domain='daily-cloudcode-pa.googleapis.com', label='Cloud Code API', ok=True,
+                             ip='172.217.112.4', provider='Geodema DNS', details='old')]
+        self.storage.get_active_route('antigravity').update(
+            domain_ips={'daily-cloudcode-pa.googleapis.com': '172.217.112.4',
+                        'cloudcode-pa.googleapis.com': '172.217.112.4'},
+            checks=stale_checks,
+            confirmed=True,
+        )
+        self.storage.save_config()
+        results = []
+        worker = VerificationWorker([antigravity], self.hm, self.providers, self.storage, auto_fix=False)
+        worker.service_result.connect(lambda sid, res, pname: results.append((res, pname)))
+        with patch.object(ServiceVerifier, 'verify_candidate', side_effect=lambda ip, domain, **kw: self._result(ip, domain, ServiceStatus.OK)):
+            worker.run()
+        route = self.storage.get_active_route('antigravity')
+        self.assertEqual(route['ip'], '31.31.207.68')
+        self.assertEqual(route['provider_name'], 'DNS-AI')
+        self.assertEqual(route['domain_ips']['daily-cloudcode-pa.googleapis.com'], '31.31.207.68')
+        self.assertEqual(route['domain_ips']['cloudcode-pa.googleapis.com'], '31.31.207.68')
+        self.assertEqual(route['checks'][0]['ip'], '31.31.207.68')
+        self.assertEqual(route['checks'][0]['provider'], 'DNS-AI')
+        self.assertFalse(route['confirmed'])
+        self.assertIn('модель не проверена', results[0][0].route_message)
+
+        # 2. Ручное применение 31.31.207.68 отбраковывает его на aicode по TLS и согласует hosts с active_routes
+        def probe(ip, domain, **kwargs):
+            if ip == '31.31.207.68' and domain in ('aicode.googleapis.com', 'antigravity-pa.googleapis.com', 'antigravity.googleapis.com'):
+                return VerificationResult(ip, domain, ServiceStatus.DEAD, 10, 'TLS certificate verification failed', 'TLS')
+            return self._result(ip, domain, ServiceStatus.OK)
+
+        def fake_candidates(domain, cancellation=None):
+            if domain in ('daily-cloudcode-pa.googleapis.com', 'cloudcode-pa.googleapis.com'):
+                return [CandidateIP('31.31.207.68', 'dns-ai', 'DNS-AI')]
+            if domain == 'antigravity.google':
+                return [CandidateIP('193.233.112.68', 'geohide-ru', 'GeoHide (RU)')]
+            if domain == 'antigravity-pa.googleapis.com':
+                return [CandidateIP('5.175.161.40', 'geohide-eu', 'GeoHide (EU)')]
+            return []
+
+        forced_worker = VerificationWorker([antigravity], self.hm, self.providers, self.storage,
+                                           auto_fix=True, forced=('31.31.207.68', 'DNS-AI'))
+        with patch.object(self.providers, 'get_candidates', side_effect=fake_candidates), \
+             patch.object(ServiceVerifier, 'verify_candidate', side_effect=probe):
+            forced_worker.run()
+        hosts_entries = self.hm.get_service_current_ips(antigravity.domains)
+        forced_route = self.storage.get_active_route('antigravity')
+        self.assertEqual(hosts_entries.get('daily-cloudcode-pa.googleapis.com'), ['31.31.207.68'])
+        self.assertEqual(hosts_entries.get('cloudcode-pa.googleapis.com'), ['31.31.207.68'])
+        self.assertNotIn('aicode.googleapis.com', hosts_entries)
+        self.assertEqual(forced_route['ip'], '31.31.207.68')
+        self.assertEqual(forced_route['domain_ips']['daily-cloudcode-pa.googleapis.com'], '31.31.207.68')
+        self.assertEqual(forced_route['domain_ips']['cloudcode-pa.googleapis.com'], '31.31.207.68')
+        self.assertNotIn('aicode.googleapis.com', forced_route['domain_ips'])
+
+        # 3. Если подбор не нашёл маршрута, _try_direct_route не удаляет hosts antigravity
+        before_hosts = self.hosts.read_bytes()
+        fail_worker = VerificationWorker([antigravity], self.hm, self.providers, self.storage, auto_fix=True)
+        with patch.object(self.providers, 'get_candidates', return_value=[]), \
+             patch.object(self.providers, 'get_direct_candidates', return_value=[CandidateIP('172.217.112.4', 'direct', 'Прямое подключение')]), \
+             patch.object(ServiceVerifier, 'verify_candidate', side_effect=lambda ip, domain, **kw: self._result(
+                 ip, domain, ServiceStatus.OK if ip == '172.217.112.4' else ServiceStatus.DEAD)):
+            fail_worker.run()
+        self.assertEqual(self.hosts.read_bytes(), before_hosts)
+
 
 
 if __name__ == '__main__':

@@ -103,6 +103,19 @@ class ProviderManager:
         origin_ips = {c.ip for p, batch in zip(sorted_providers, batches)
                       if p.id in self.PUBLIC_DNS_IDS for c in (batch or [])}
         clean_domain = domain.strip().lower()
+        # Даже если пользователь отключил публичные DoH-резолверы в настройках,
+        # сравниваем ответы сторонних DoH-провайдеров с эталонными публичными DNS.
+        if (provider_id is None and not origin_ips and
+                any(p.id in {'dns-ai', 'malw-dns', 'geodema-dns', 'zapret-dns'} for p in sorted_providers)):
+            public_resolvers = [self.providers[pid] for pid in self.PUBLIC_DNS_IDS if pid in self.providers]
+            if public_resolvers:
+                extra_origins = parallel(
+                    public_resolvers,
+                    lambda p: p._resolve_doh(clean_domain) if hasattr(p, '_resolve_doh') else [],
+                    cancellation,
+                    timeout=8.0,
+                )
+                origin_ips = {ip for ips in extra_origins for ip in (ips or [])}
         if origin_ips:
             self.origin_ips[clean_domain] = sorted(origin_ips)
         from datetime import datetime
