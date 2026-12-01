@@ -274,6 +274,34 @@ class TestUIHeadless(unittest.TestCase):
             self.assertTrue(start.call_args.kwargs['rotate'])
         self.assertNotIn('chatgpt', StorageManager(str(self.data_dir)).config.rejected_routes)
 
+    def test_settings_providers_scrolls_and_never_overlaps_auto_update_checkbox(self):
+        from PySide6.QtWidgets import QScrollArea
+        from providers.custom import CustomProvider
+        for idx in range(10):
+            self.provider_mgr.add_custom_provider(CustomProvider(
+                id=f'extra-{idx}', name=f'Extra Provider {idx}',
+                provider_type=CustomProvider.TYPE_MANUAL, endpoint_or_ip='',
+                static_mappings={'example.com': '1.1.1.1'},
+            ))
+        dlg = SettingsDialog(self.storage, self.hosts_mgr, self.provider_mgr, parent=self.window)
+        dlg.show()
+        self.app.processEvents()
+        try:
+            self.assertIsInstance(dlg.providers_scroll, QScrollArea)
+            self.assertGreaterEqual(len(dlg.prov_checkboxes), 20)
+            self.assertGreater(
+                dlg.providers_scroll.verticalScrollBar().maximum(), 0,
+                'При большом числе DNS должна появляться прокрутка списка',
+            )
+            btn_bottom = dlg.update_db_btn.geometry().bottom()
+            cb_top = dlg.auto_update_cb.geometry().top()
+            self.assertGreaterEqual(
+                cb_top - btn_bottom, 6,
+                f'Чекбокс автообновления наезжает на кнопку: btn_bottom={btn_bottom}, cb_top={cb_top}',
+            )
+        finally:
+            dlg.close()
+
 
 
 if __name__ == "__main__":

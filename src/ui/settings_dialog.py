@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QCheckBox, QSpinBox, QListWidget, QListWidgetItem, QWidget,
-    QTabWidget, QFileDialog, QMessageBox, QGroupBox
+    QTabWidget, QFileDialog, QMessageBox, QGroupBox, QScrollArea
 )
 
 from core.storage import StorageManager
@@ -31,8 +31,8 @@ class SettingsDialog(QDialog):
     ):
         super().__init__(parent)
         self.setWindowTitle("Настройки DNS Switcher AI+")
-        self.resize(700, 650)
-        self.setMinimumSize(640, 600)
+        self.resize(700, 680)
+        self.setMinimumSize(640, 620)
         self.setModal(True)
         from ui.theme import DARK_THEME_QSS
         self.setStyleSheet(DARK_THEME_QSS)
@@ -157,39 +157,55 @@ class SettingsDialog(QDialog):
     def _init_prov_tab(self, tab: QWidget) -> None:
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(10)
+        layout.setSpacing(12)
 
         layout.addWidget(QLabel("<b>Активные DNS/SNI провайдеры:</b>"))
 
+        self.providers_scroll = QScrollArea(tab)
+        self.providers_scroll.setWidgetResizable(True)
+        self.providers_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.providers_scroll.setStyleSheet(
+            "QScrollArea { background: #232326; border: 1px solid #35353b; border-radius: 10px; }"
+        )
+        list_host = QWidget(self.providers_scroll)
+        list_host.setStyleSheet("background: transparent;")
+        list_layout = QVBoxLayout(list_host)
+        list_layout.setContentsMargins(12, 8, 12, 8)
+        list_layout.setSpacing(4)
+
         self.prov_checkboxes: Dict[str, QCheckBox] = {}
         for p in self.provider_manager.list_providers():
-            cb = QCheckBox(f"{p.name}", self)
+            cb = QCheckBox(f"{p.name}", list_host)
             cb.setChecked(p.enabled)
             cb.toggled.connect(lambda checked, pid=p.id: self._on_provider_toggle(pid, checked))
             self.prov_checkboxes[p.id] = cb
-            layout.addWidget(cb)
+            list_layout.addWidget(cb)
+        list_layout.addStretch()
+        self.providers_scroll.setWidget(list_host)
+        layout.addWidget(self.providers_scroll, 1)
 
-        layout.addSpacing(10)
+        layout.addSpacing(4)
         layout.addWidget(QLabel("<b>Обновление баз провайдеров:</b>"))
 
         update_row = QHBoxLayout()
-        self.update_db_btn = QPushButton("Обновить базы сейчас", self)
+        update_row.setSpacing(12)
+        self.update_db_btn = QPushButton("Обновить базы сейчас", tab)
         self.update_db_btn.setCursor(Qt.PointingHandCursor)
         self.update_db_btn.clicked.connect(self._on_update_databases)
         update_row.addWidget(self.update_db_btn)
 
-        self.db_status_lbl = QLabel(self)
+        self.db_status_lbl = QLabel(tab)
         self.db_status_lbl.setStyleSheet("font-size: 14px; color: #aaaab2;")
         self._refresh_db_label()
         update_row.addWidget(self.db_status_lbl)
+        update_row.addStretch()
         layout.addLayout(update_row)
 
-        self.auto_update_cb = QCheckBox("Автоматически проверять обновления баз", self)
+        layout.addSpacing(4)
+        self.auto_update_cb = QCheckBox("Автоматически проверять обновления баз", tab)
         self.auto_update_cb.setChecked(self.storage.config.auto_update_db)
         self.auto_update_cb.toggled.connect(self._on_auto_update_toggled)
         layout.addWidget(self.auto_update_cb)
-
-        layout.addStretch()
 
     def _init_mon_tab(self, tab: QWidget) -> None:
         layout = QVBoxLayout(tab)
