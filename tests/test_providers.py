@@ -123,6 +123,7 @@ class TestProviders(unittest.TestCase):
         manager = ProviderManager()
         with patch.object(GeoHideProvider, 'fetch_candidates', return_value=[CandidateIP('1.1.1.1', 'geohide-ru', 'GeoHide')]), \
              patch('providers.malw.MalwDnsProvider.fetch_candidates', return_value=[]), \
+             patch('providers.magic.MagicDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.geodema.GeodemaDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.zapret.ZapretDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.dns_ai.DnsAiProvider.fetch_candidates', return_value=[]), \
@@ -196,7 +197,7 @@ class TestProviders(unittest.TestCase):
         manager = ProviderManager()
         for pid in manager.PUBLIC_DNS_IDS:
             manager.set_provider_enabled(pid, False)
-        for pid in ('geohide-ru', 'geohide-eu', 'geohide-us', 'zapret-dns', 'malw-dns'):
+        for pid in ('geohide-ru', 'geohide-eu', 'geohide-us', 'zapret-dns', 'malw-dns', 'magic-dns'):
             manager.set_provider_enabled(pid, False)
         manager.set_provider_enabled('geodema-dns', True)
         manager.set_provider_enabled('dns-ai', True)
@@ -208,6 +209,20 @@ class TestProviders(unittest.TestCase):
             cands = manager.get_candidates('daily-cloudcode-pa.googleapis.com')
         self.assertNotIn('172.217.112.4', [c.ip for c in cands])
         self.assertEqual([c.ip for c in cands], ['31.31.207.68', '31.58.216.201'])
+
+    def test_magic_dns_provider_is_registered_and_updates_db(self):
+        from providers.magic import MagicDnsProvider
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = ProviderManager(cache_dir=tmp)
+            magic = manager.get_provider('magic-dns')
+            self.assertIsInstance(magic, MagicDnsProvider)
+            self.assertTrue(magic.enabled)
+            with patch.object(magic, 'resolve_domain_doh', return_value=['109.120.187.249', '0.0.0.0']):
+                ips = [c.ip for c in magic.fetch_candidates('chatgpt.com')]
+                self.assertEqual(ips, ['109.120.187.249'])
+                self.assertTrue(magic.update_database())
+                self.assertIsNotNone(magic.last_updated)
 
 
 if __name__ == "__main__":

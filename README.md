@@ -1,8 +1,12 @@
-# DNS Switcher AI+ 1.1.9
+# DNS Switcher AI+ 1.2.0
 
 Windows-приложение для подбора DNS/SNI-маршрутов к ChatGPT, Gemini, Claude, Spotify, Google Antigravity, Grok, DeepL и другим сервисам. Тёмный интерфейс, избранное, связанные домены и системный трей.
 
 ![Интерфейс](docs/screenshot.png)
+
+## Что нового в 1.2.0
+
+- **Добавлен `MagicDNS` (`https://dns.magicdns.ru/dns-query`):** встроен через DoH с локальным кэшированием, обновлением базы и фильтрацией нативных адресов (работает с ChatGPT/OpenAI включая `cdn.oaistatic.com`, Gemini, Claude и Google Antigravity).
 
 ## Что нового в 1.1.9
 
@@ -48,7 +52,7 @@ Windows-приложение для подбора DNS/SNI-маршрутов к
 
 Portable EXE: [Releases](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest). Установка не требуется; Windows запросит права администратора.
 
-Текущая версия — **1.1.9**.
+Текущая версия — **1.2.0**.
 
 ## Использование
 

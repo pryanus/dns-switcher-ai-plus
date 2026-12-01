@@ -28,7 +28,7 @@ class AppConfig:
         custom_services: Optional[List[Dict]] = None,
         custom_providers: Optional[List[Dict]] = None,
         active_routes: Optional[Dict[str, Dict]] = None,
-        catalog_revision: int = 11,
+        catalog_revision: int = 12,
         hidden_services=None,
         rejected_routes=None
     ):
@@ -42,6 +42,7 @@ class AppConfig:
             "geohide-eu": True,
             "geohide-us": True,
             "malw-dns": True,
+            "magic-dns": True,
             "geodema-dns": True,
             "zapret-dns": True,
             "dns-ai": True,
@@ -180,6 +181,10 @@ class StorageManager:
         if self.config.catalog_revision < 11:
             self.config.providers_enabled['zapret-dns'] = True
             self.config.catalog_revision = 11
+            self.save_config()
+        if self.config.catalog_revision < 12:
+            self.config.providers_enabled['magic-dns'] = True
+            self.config.catalog_revision = 12
             self.save_config()
 
     def load_config(self) -> AppConfig:
