@@ -323,6 +323,10 @@ class SettingsDialog(QDialog):
     def _on_provider_toggle(self, provider_id: str, enabled: bool) -> None:
         self.provider_manager.set_provider_enabled(provider_id, enabled)
         self.storage.config.providers_enabled[provider_id] = enabled
+        for cp in self.storage.config.custom_providers:
+            if cp.get('id') == provider_id:
+                cp['enabled'] = enabled
+                break
         self.storage.save_config()
 
     def _on_update_databases(self) -> None:
@@ -455,4 +459,3 @@ class SettingsDialog(QDialog):
         )
         if path:
             self.hosts_imported.emit(path)
-            QMessageBox.information(self, "Импорт", f"Файл hosts выбран для анализа:\n{path}")

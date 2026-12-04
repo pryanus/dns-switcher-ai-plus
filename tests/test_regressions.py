@@ -234,13 +234,13 @@ class Regressions(unittest.TestCase):
 
     def test_catalog_focus_and_stable_priority(self):
         services = Catalog().list_all()
-        self.assertEqual(len(services), 30)
+        self.assertEqual(len(services), 31)
         self.assertEqual([s.id for s in services[:4]], ['chatgpt', 'gemini', 'claude', 'antigravity'])
         self.assertEqual({s.id for s in Catalog().list_favorites()}, {'spotify', 'chatgpt', 'gemini', 'claude'})
         self.assertTrue({'steam', 'ea', 'battlenet', 'epicgames', 'xbox', 'playstation', 'twitter', 'youtube', 'discord', 'twitch', 'opencode', 'windsurf', 'disneyplus', 'paramountplus'}.isdisjoint({s.id for s in services}))
         self.assertEqual(len({s.id for s in services}), len(services))
         self.assertTrue({'canva', 'deezer', 'sora', 'elevenlabs', 'reve', 'cerebras', 'genspark', 'crunchyroll'}.isdisjoint({s.id for s in services}))
-        self.assertTrue({'deepl', 'make', 'grok', 'framer', 'antigravity', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
+        self.assertTrue({'deepl', 'make', 'grok', 'framer', 'antigravity', 'flow', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
         gemini_domains = set(Catalog().get_service('gemini').domains)
         antigravity_domains = set(Catalog().get_service('antigravity').domains)
         self.assertTrue(gemini_domains.isdisjoint(antigravity_domains))
@@ -892,6 +892,87 @@ class Regressions(unittest.TestCase):
             fail_worker.run()
         self.assertEqual(self.hosts.read_bytes(), before_hosts)
 
+    def test_google_flow_catalog_checks_and_direct_exclusion(self):
+        from core.catalog import Catalog
+        from core.service_checks import checks_for, account_note
+        flow = Catalog().get_service('flow')
+        self.assertIsNotNone(flow)
+        self.assertEqual(flow.primary_domain, 'flow.google.com')
+        self.assertIn('aisandbox-pa.googleapis.com', flow.domains)
+        self.assertIn('labs.google', flow.domains)
+        self.assertEqual([c[0] for c in checks_for(flow)], ['flow.google.com', 'aisandbox-pa.googleapis.com'])
+        self.assertIn('flow', VerificationWorker.DIRECT_EXCLUDED)
+        self.assertIn('aisandbox-pa.googleapis.com', account_note('flow'))
+
+    def test_extra_domain_redirect_succeeds_without_leaking_foreign_host_and_custom_domain_uses_selected_ip(self):
+        from providers.malw import MalwDnsProvider
+        svc = ServiceDef(id='spot', name='SpotTest', category='Test',
+                         primary_domain='open.spot.test',
+                         domains=['open.spot.test', 'www.spot.test', 'custom-sub.spot.test'])
+        worker = VerificationWorker([svc], self.hm, self.providers, self.storage, auto_fix=True)
+
+        def fake_cands(domain, cancellation=None):
+            if domain in ('open.spot.test', 'www.spot.test'):
+                return [CandidateIP('8.8.4.4', 'manual', 'Proxy')]
+            return []  # custom-sub.spot.test и developer.other.test отсутствуют в базах
+
+        def fake_verify(ip, domain, path='/', timeout=3.0, cancellation=None,
+                        accepted_codes=(), redirects=2, redirect_resolver=None):
+            if domain == 'www.spot.test':
+                targets = redirect_resolver('developer.other.test') if redirect_resolver else []
+                if not targets:
+                    return VerificationResult(ip, domain, ServiceStatus.UNKNOWN, 5, 'Редирект: нет IP', 'HTTP', 301)
+                res = VerificationResult(ip, domain, ServiceStatus.OK, 5, 'Редирект → developer.other.test: OK', 'HTTP', 301)
+                res.redirect_checks = [dict(ip=targets[0], domain='developer.other.test', status='OK')]
+                return res
+            return self._result(ip, domain, ServiceStatus.OK)
+
+        with patch.object(self.providers, 'get_candidates', side_effect=fake_cands), \
+             patch.object(self.providers, 'get_direct_candidates', return_value=[]), \
+             patch.object(ServiceVerifier, 'verify_candidate', side_effect=fake_verify):
+            worker.run()
+
+        entries = self.hm.parse_all_entries()
+        self.assertEqual(entries.get('open.spot.test'), ['8.8.4.4'])
+        self.assertEqual(entries.get('www.spot.test'), ['8.8.4.4'])
+        self.assertEqual(entries.get('custom-sub.spot.test'), ['8.8.4.4'])
+        self.assertNotIn('developer.other.test', entries)
+
+        malw = MalwDnsProvider(cache_dir=str(self.root / 'malw_cache'))
+        with patch('httpx.Client.get') as get_mock:
+            get_mock.return_value.status_code = 200
+            get_mock.return_value.text = '48.102.233.174 chatgpt.com\n'
+            self.assertTrue(malw.update_database())
+        self.assertIsNot(malw._hosts_ips, malw._ip_cache)
+
+    def test_extra_redirect_does_not_overwrite_selected_primary_ip(self):
+        svc = ServiceDef(id='spot2', name='SpotRedirect', category='Test',
+                         primary_domain='open.spot.test',
+                         domains=['open.spot.test', 'www.spot.test'])
+        worker = VerificationWorker([svc], self.hm, self.providers, self.storage, auto_fix=True)
+
+        def fake_cands(domain, cancellation=None):
+            return [CandidateIP('8.8.4.4', 'p1', 'Proxy1'), CandidateIP('1.1.1.1', 'p2', 'Proxy2')]
+
+        def fake_verify(ip, domain, path='/', timeout=3.0, cancellation=None,
+                        accepted_codes=(), redirects=2, redirect_resolver=None):
+            if domain == 'open.spot.test' and ip == '8.8.4.4':
+                return self._result(ip, domain, ServiceStatus.BLOCKED)
+            if domain == 'www.spot.test' and ip == '1.1.1.1':
+                targets = redirect_resolver('open.spot.test') if redirect_resolver else []
+                self.assertEqual(targets[0], '1.1.1.1')
+                res = VerificationResult(ip, domain, ServiceStatus.OK, 5, 'Редирект → open.spot.test: OK', 'HTTP', 301)
+                res.redirect_checks = [dict(ip='8.8.4.4', domain='open.spot.test', status='OK')]
+                return res
+            return self._result(ip, domain, ServiceStatus.OK)
+
+        with patch.object(self.providers, 'get_candidates', side_effect=fake_cands), \
+             patch.object(ServiceVerifier, 'verify_candidate', side_effect=fake_verify):
+            worker.run()
+
+        entries = self.hm.parse_all_entries()
+        self.assertEqual(entries.get('open.spot.test'), ['1.1.1.1'])
+        self.assertEqual(entries.get('www.spot.test'), ['1.1.1.1'])
 
 
 if __name__ == '__main__':

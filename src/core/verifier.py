@@ -11,7 +11,7 @@ import ssl
 import time
 from enum import Enum
 from typing import Dict, Optional, Tuple, List
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse, urljoin, quote
 import ipaddress
 from core.validation import domain_name
 from core.network import Cancelled
@@ -229,9 +229,12 @@ class ServiceVerifier:
                     if not target_ips:
                         return result(ServiceStatus.UNKNOWN, 'Редирект: нет проверенного IP для ' + target.hostname, code)
                     from core.network import parallel
+                    safe_path = quote(target.path or '/', safe="/:@!$&'()*+,;=-._~%")
+                    safe_query = quote(target.query, safe="=&/:@!$()*+,;=-._~%") if target.query else ''
+                    target_path = safe_path + ('?' + safe_query if safe_query else '')
                     def follow(target_ip):
                         return cls.verify_candidate(target_ip, target.hostname,
-                            path=(target.path or '/') + ('?' + target.query if target.query else ''),
+                            path=target_path,
                             timeout=timeout, cancellation=cancellation, redirects=redirects - 1,
                             redirect_resolver=redirect_resolver)
                     targets = list(dict.fromkeys(target_ips))

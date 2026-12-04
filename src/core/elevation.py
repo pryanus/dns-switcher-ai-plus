@@ -113,7 +113,7 @@ class ElevationHelper:
             kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
             kernel.GetExitCodeProcess.restype = wintypes.BOOL
             kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-            wait_result = kernel.WaitForSingleObject(sei.hProcess, 0xFFFFFFFF)
+            wait_result = kernel.WaitForSingleObject(sei.hProcess, 60000)
             exit_code = wintypes.DWORD()
             received = kernel.GetExitCodeProcess(sei.hProcess, ctypes.byref(exit_code))
             kernel.CloseHandle(sei.hProcess)

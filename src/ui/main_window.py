@@ -43,6 +43,8 @@ class MainWindow(QMainWindow):
         self.provider_manager = provider_manager
         self.storage = storage
         self.catalog.hidden_services = set(storage.config.hidden_services)
+        for sid, extra_domains in storage.config.service_extra_domains.items():
+            self.catalog.add_service_domains(sid, extra_domains)
         self._exiting = False
         self._session_results = {}
 
@@ -281,15 +283,17 @@ class MainWindow(QMainWindow):
         all_services = self.catalog.list_favorites() if self.tab_bar.currentIndex() == 0 else self._catalog_services()
 
         all_services = [s for s in all_services if self.tab_bar.currentIndex() == 1 or s.is_favorite]
+        all_hosts = self.hosts_manager.parse_all_entries()
+        providers_list = self.provider_manager.list_providers()
         for s in all_services:
-            current_ip = (self.hosts_manager.get_service_current_ips([s.primary_domain]).get(s.primary_domain) or [None])[0]
-            route_info = self.storage.get_active_route(s.id) or {}
+            current_ip = (all_hosts.get(s.primary_domain.lower()) or [None])[0]
+            route_info = dict(self.storage.get_active_route(s.id) or {})
             if not current_ip and route_info.get('provider_name') != 'Прямое подключение':
                 route_info = {}
             elif current_ip and route_info.get('ip') != current_ip:
                 route_info = {}
             if current_ip and not route_info.get('provider_name'):
-                for provider in self.provider_manager.list_providers():
+                for provider in providers_list:
                     cached = getattr(provider, '_domain_ips', getattr(provider, '_ip_cache', {}))
                     if current_ip in cached.get(s.primary_domain, []):
                         route_info['provider_name'] = provider.name
@@ -304,6 +308,7 @@ class MainWindow(QMainWindow):
             card.favorite_toggled.connect(self._on_favorite_toggled)
             card.hide_requested.connect(self._hide_service)
             card.route_feedback.connect(self._route_feedback)
+            card.domains_added.connect(self._on_service_domains_added)
 
             self.service_cards[s.id] = card
 
@@ -383,6 +388,8 @@ class MainWindow(QMainWindow):
             return
         route = self.storage.get_active_route(service_id)
         service = self.catalog.get_service(service_id)
+        if not service:
+            return
         if action == 'restore_dns':
             if not self.provider_manager.operation_lock.acquire(blocking=False):
                 self.note_label.setText('Дождитесь завершения фоновой проверки и повторите сброс.')
@@ -503,7 +510,6 @@ class MainWindow(QMainWindow):
 
     def _on_worker_error(self, err_msg: str) -> None:
         QMessageBox.critical(self, "Ошибка обновления hosts", err_msg)
-        self.tray.notify("DNS Switcher AI+: Ошибка", err_msg, is_error=True)
 
     def _on_worker_progress(self, current: int, total: int, s_name: str) -> None:
         if self.active_worker and self.active_worker._is_cancelled:
@@ -517,6 +523,8 @@ class MainWindow(QMainWindow):
             return
         previous = self._session_results.get(service_id)
         service = self.catalog.get_service(service_id)
+        if not service:
+            return
         if getattr(result, 'alternative_failed', False):
             self.note_label.setText(f'{service.name}: другой подходящий маршрут не найден; текущий IP сохранён.')
         elif getattr(result, 'applied', False):
@@ -556,12 +564,43 @@ class MainWindow(QMainWindow):
     def _on_custom_site_added(self, service: ServiceDef) -> None:
         self.catalog.add_service(service)
         self.storage.config.custom_services.append(service.to_dict())
+        if service.is_favorite and service.id not in self.storage.config.favorites:
+            self.storage.config.favorites.append(service.id)
+        if hasattr(self, 'category_combo') and self.category_combo.findData(service.category) == -1:
+            self.category_combo.addItem(service.category, service.category)
         self.storage.save_config()
         self._populate_services()
 
+    def _on_service_domains_added(self, service_id: str, domains: List[str]) -> None:
+        service = self.catalog.get_service(service_id)
+        if not service:
+            return
+        added = self.catalog.add_service_domains(service_id, domains)
+        if not added:
+            self.note_label.setText(f'{service.name}: указанные домены уже есть в списке.')
+            return
+        saved = self.storage.config.service_extra_domains.setdefault(service_id, [])
+        for d in added:
+            if d not in saved:
+                saved.append(d)
+        if service.is_custom:
+            for item in self.storage.config.custom_services:
+                if item.get('id') == service_id:
+                    item['domains'] = list(service.domains)
+                    break
+        self.storage.save_config()
+        card = self.service_cards.get(service_id)
+        if card:
+            card.refresh_domains_label()
+            card.result_label.setText('Добавлены домены: ' + ', '.join(added) + '. Нажмите «Подобрать» для проверки и записи в hosts.')
+        self.note_label.setText(f'{service.name}: добавлены домены ({len(added)}). Нажмите «Подобрать».')
+
     def _on_custom_provider_added(self, provider) -> None:
+        if not getattr(provider, 'cache_dir', None):
+            provider.cache_dir = str(self.storage.data_dir / 'cache')
         self.provider_manager.add_custom_provider(provider)
         self.storage.config.custom_providers.append(provider.to_dict())
+        self.storage.config.providers_enabled[provider.id] = provider.enabled
         self.storage.save_config()
         QMessageBox.information(self, "Провайдер добавлен", f"DNS-провайдер '{provider.name}' успешно зарегистрирован.")
 
@@ -598,7 +637,17 @@ class MainWindow(QMainWindow):
         self.provider_manager._recent.clear()
         self.storage.config.custom_providers = [p for p in self.storage.config.custom_providers if p.get('id') != pid]
         self.storage.config.custom_providers.append(provider.to_dict())
-        self.storage.config.custom_services = [s.to_dict() for s in self.catalog.list_all() if s.is_custom or any(d in group['domains'] for group in parsed.values() for d in s.domains)]
+        self.storage.config.providers_enabled[pid] = True
+        self.storage.config.custom_services = [s.to_dict() for s in self.catalog._services.values() if s.is_custom]
+        imported_domains = {d for group in parsed.values() for d in group.get('domains', [])}
+        for s in self.catalog._services.values():
+            if not s.is_custom:
+                merged = [d for d in s.domains if d in imported_domains]
+                if merged:
+                    saved_extra = self.storage.config.service_extra_domains.setdefault(s.id, [])
+                    for d in merged:
+                        if d not in saved_extra:
+                            saved_extra.append(d)
         self.storage.save_config()
         self._populate_services()
         QMessageBox.information(

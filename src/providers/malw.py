@@ -63,12 +63,13 @@ class MalwDnsProvider(BaseProvider):
     def _save_cache(self) -> None:
         cache_p = self._cache_file
         if cache_p:
-            data = {
-                "last_updated": self.last_updated,
-                "resolved_ips": self._ip_cache,
-                "hosts_ips": self._hosts_ips,
-            }
-            cache_p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            with self._cache_lock:
+                data = {
+                    "last_updated": self.last_updated,
+                    "resolved_ips": dict(self._ip_cache),
+                    "hosts_ips": dict(self._hosts_ips),
+                }
+            self._write_json_atomic(cache_p, data)
 
     def resolve_domain_doh(self, domain: str, timeout: float = 3.5) -> List[str]:
         clean_d = domain.strip().lower()
@@ -135,7 +136,7 @@ class MalwDnsProvider(BaseProvider):
                         raise ValueError("Источник не содержит публичных адресов")
                     self._hosts_ips = mappings
                     self.supported_domains = set(mappings)
-                    self._ip_cache = mappings
+                    self._ip_cache = {d: list(ips) for d, ips in mappings.items()}
                     self.last_error = None
 
                     self.last_updated = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

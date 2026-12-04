@@ -3,7 +3,12 @@ BaseProvider: Abstract base class for all DNS / Smart DNS / SNI proxy providers.
 """
 
 from abc import ABC, abstractmethod
+from pathlib import Path
+from threading import RLock
 from typing import List, Dict, Optional
+import json
+import os
+import tempfile
 import time
 
 
@@ -42,6 +47,27 @@ class BaseProvider(ABC):
         self.cache_dir = cache_dir
         self.last_updated: Optional[str] = None
         self.last_error: Optional[str] = None
+        self._cache_lock = RLock()
+
+    def _write_json_atomic(self, path: Optional[Path], data: Dict) -> None:
+        if not path:
+            return
+        with self._cache_lock:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(dir=path.parent, suffix=".json.tmp")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    json.dump(data, stream, indent=2, ensure_ascii=False)
+                    stream.flush()
+                os.replace(tmp_path, path)
+            except OSError:
+                pass
+            finally:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
 
     @abstractmethod
     def fetch_candidates(self, domain: str) -> List[CandidateIP]:

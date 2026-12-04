@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from threading import RLock
 from pathlib import Path
 from typing import Dict, List, Optional, Any
@@ -30,11 +31,15 @@ class AppConfig:
         active_routes: Optional[Dict[str, Dict]] = None,
         catalog_revision: int = 12,
         hidden_services=None,
-        rejected_routes=None
+        rejected_routes=None,
+        service_extra_domains: Optional[Dict[str, List[str]]] = None
     ):
         self.catalog_revision = catalog_revision
         self.hidden_services = list(hidden_services or [])
         self.rejected_routes = rejected_routes or {}
+        self.service_extra_domains: Dict[str, List[str]] = {
+            k.lower(): list(v) for k, v in (service_extra_domains or {}).items() if isinstance(v, list)
+        }
         self.theme = theme
         self.favorites = list(favorites) if favorites is not None else ["spotify", "chatgpt", "gemini", "claude"]
         self.providers_enabled = providers_enabled or {
@@ -81,6 +86,7 @@ class AppConfig:
             "custom_services": self.custom_services,
             "custom_providers": self.custom_providers,
             "active_routes": self.active_routes,
+            "service_extra_domains": self.service_extra_domains,
         }
 
     @classmethod
@@ -89,6 +95,7 @@ class AppConfig:
             catalog_revision=data.get("catalog_revision", 1),
             hidden_services=data.get("hidden_services", []),
             rejected_routes=data.get("rejected_routes", {}),
+            service_extra_domains=data.get("service_extra_domains", {}),
             theme=data.get("theme", "dark"),
             favorites=data.get("favorites", ["spotify", "chatgpt", "gemini", "claude"]),
             providers_enabled=data.get("providers_enabled", {}),
@@ -225,7 +232,7 @@ class StorageManager:
             "provider_name": provider_name,
             "status": status,
             "latency_ms": latency_ms,
-            "timestamp": os.path.getmtime(self.config_path) if self.config_path.exists() else 0
+            "timestamp": time.time()
         }
         self.save_config()
 

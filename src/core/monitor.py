@@ -28,6 +28,7 @@ class VerificationWorker(QThread):
         self.cancellation = Cancellation()
         self._is_cancelled = False
         self._domain_pools = {}
+        self._pools_lock = RLock()
         self._detail_rows = {}
         self._details_lock = RLock()
 
@@ -35,13 +36,21 @@ class VerificationWorker(QThread):
         self._is_cancelled = True
         self.cancellation.cancel()
 
-    def _probe(self, ip, domain, path='/', accepted_codes=(), provider_name='current', direct=False):
+    def _probe(self, ip, domain, path='/', accepted_codes=(), provider_name='current',
+               direct=False, fallback_redirect_direct=False):
         self.cancellation.check()
+        def resolve_redirect(host):
+            if direct:
+                return [c.ip for c in self.provider_manager.get_direct_candidates(host, self.cancellation)]
+            ips = [c.ip for c in self.provider_manager.get_candidates(host, self.cancellation)]
+            if ip in ips:
+                ips = [ip] + [x for x in ips if x != ip]
+            elif not ips and fallback_redirect_direct:
+                ips = [ip] + [c.ip for c in self.provider_manager.get_direct_candidates(host, self.cancellation)]
+            return list(dict.fromkeys(ips))
         result = ServiceVerifier.verify_candidate(ip, domain, path=path, timeout=6,
             cancellation=self.cancellation, accepted_codes=accepted_codes,
-            redirect_resolver=lambda host: [c.ip for c in (
-                self.provider_manager.get_direct_candidates(host, self.cancellation) if direct
-                else self.provider_manager.get_candidates(host, self.cancellation))])
+            redirect_resolver=resolve_redirect)
         import json
         from pathlib import Path
         from core.hosts_manager import _HOSTS_LOCK
@@ -53,7 +62,11 @@ class VerificationWorker(QThread):
             with _HOSTS_LOCK:
                 folder = self.storage.data_dir / 'diagnostics'
                 folder.mkdir(exist_ok=True)
-                with (folder / 'routes.jsonl').open('a', encoding='utf-8') as stream:
+                log_path = folder / 'routes.jsonl'
+                if log_path.exists() and log_path.stat().st_size > 2_000_000:
+                    tail = log_path.read_text(encoding='utf-8', errors='ignore').splitlines()[-1500:]
+                    log_path.write_text('\n'.join(tail) + '\n', encoding='utf-8')
+                with log_path.open('a', encoding='utf-8') as stream:
                     stream.write(json.dumps(record, ensure_ascii=False) + '\n')
         except OSError:
             pass
@@ -96,20 +109,22 @@ class VerificationWorker(QThread):
         except OSError:
             return []
 
-    def _test_pool(self, candidates, domain, path, codes, sid, excluded=()):
+    def _test_pool(self, candidates, domain, path, codes, sid, excluded=(), fallback_redirect_direct=False):
         # Бюджет зависит от числа волн; каждый IP получает собственный таймаут.
         from threading import Lock
         lock = Lock()
         count = [0]
         def test(c):
-            result = self._probe(c.ip, domain, path, codes, provider_name=c.provider_name, direct=(c.provider_id == 'direct'))
+            result = self._probe(c.ip, domain, path, codes, provider_name=c.provider_name,
+                                 direct=(c.provider_id == 'direct'),
+                                 fallback_redirect_direct=fallback_redirect_direct)
             with lock:
                 count[0] += 1
                 self.progress.emit(0, len(self.services),
                     f'{domain}: проверено {count[0]}, осталось {len(candidates)-count[0]}, пропущено 0')
             return result
         results = parallel(candidates, test, self.cancellation,
-                           timeout=None, limit=8)
+                           timeout=None, limit=6)
         rows = []
         for c, result in zip(candidates, results):
             sources = getattr(c, 'sources', [dict(id=c.provider_id, name=c.provider_name)])
@@ -152,7 +167,7 @@ class VerificationWorker(QThread):
         return results
 
     DIRECT_PREFERRED = {'camel', 'make', 'trae', 'hume', 'adobe', 'framer', 'imgur'}
-    DIRECT_EXCLUDED = {'gemini', 'aistudio', 'stitch', 'githubcopilot', 'antigravity'}
+    DIRECT_EXCLUDED = {'gemini', 'aistudio', 'stitch', 'githubcopilot', 'antigravity', 'flow'}
 
     def _infer_provider_name(self, domain, ip, active=None, default='Из hosts'):
         if active and active.get('ip') == ip and active.get('provider_name'):
@@ -180,12 +195,17 @@ class VerificationWorker(QThread):
             candidates = [CandidateIP(ip, 'current', 'Из hosts') for ip in entries.get(domain, []) or self._resolve(domain)]
         else:
             candidates = self.provider_manager.get_candidates(domain, self.cancellation)
-            if self.forced and selected and selected.ip not in {c.ip for c in candidates}:
+            if (self.forced or not candidates) and selected and selected.ip not in {c.ip for c in candidates}:
                 candidates = [CandidateIP(selected.ip, selected.provider_id, selected.provider_name)] + list(candidates)
-        key = (domain, path, tuple(c.ip for c in candidates), tuple(codes))
-        if key not in self._domain_pools:
-            self._domain_pools[key] = self._test_pool(candidates, domain, path, codes, service_id)
-        results = self._domain_pools[key]
+        fallback_redir = (not required and not direct)
+        key = (domain, path, tuple(c.ip for c in candidates), tuple(codes), fallback_redir)
+        with self._pools_lock:
+            results = self._domain_pools.get(key)
+        if results is None:
+            results = self._test_pool(candidates, domain, path, codes, service_id,
+                                      fallback_redirect_direct=fallback_redir)
+            with self._pools_lock:
+                self._domain_pools[key] = results
         old_ip = (entries.get(domain) or [''])[0] if self.rotate else ''
         good = min((x for x in results if x and x.is_routable), key=lambda x: (x.ip != selected.ip, bool(old_ip and x.ip == old_ip), x.latency_ms), default=None)
         if good is None and not direct:
@@ -313,6 +333,7 @@ class VerificationWorker(QThread):
                         checks=current_checks, checked_at=time.time(), details=good.details)
                     self.storage.config.active_routes[service.id] = active
                     self.storage.save_config()
+                good.confirmed = confirmed_now
                 self.service_result.emit(service.id, good, provider_name)
                 summary['ok'] += 1
                 return
@@ -330,8 +351,9 @@ class VerificationWorker(QThread):
         rejected = set(self.storage.config.rejected_routes.get(service.id, []))
         # Подбор всегда перебирает провайдеров: рабочая витрина не доказывает работу приложения.
         if self.forced:
+            forced_names = {part.strip() for part in self.forced[1].split(',')}
             provider_id = next((p.id for p in self.provider_manager.list_providers()
-                                if p.name == self.forced[1]), 'manual')
+                                if p.name in forced_names), 'manual')
             candidates = [CandidateIP(self.forced[0], provider_id, self.forced[1])]
         elif not self.auto_fix:
             resolved = parallel([service.primary_domain], self._resolve,
@@ -434,10 +456,13 @@ class VerificationWorker(QThread):
             summary['failed'] += 1
             return
 
+        allowed_domains = set(service.domains)
         mappings = {r['domain']: r['ip'] for r in report}
         for row in report:
             for target in row.get('redirects', []):
-                if target['status'] == 'OK': mappings[target['domain']] = target['ip']
+                if (target['status'] == 'OK' and target['domain'] in allowed_domains
+                        and target['domain'] not in mappings):
+                    mappings[target['domain']] = target['ip']
         if self.rotate and selected.ip in rejected:
             self.storage.config.rejected_routes[service.id] = [current_ip] if current_ip else []
             self.storage.save_config()
@@ -449,17 +474,22 @@ class VerificationWorker(QThread):
                 known = getattr(provider, 'supported_domains', []) if provider else []
                 extra += [d for d in known if d.endswith(('.oaiusercontent.com', '.oaistatic.com'))
                           and d not in mappings and d not in extra]
+                allowed_domains.update(extra)
             extra.sort(key=lambda d: (0 if 'oaiusercontent.com' in d else
                 1 if any(part in d for part in ('cdn.', 'static', 'assets.', 'auth.', 'api.')) else 2, d))
             self.progress.emit(self.services.index(service) + 1, len(self.services), service.name + ': ресурсы и CDN')
             extras = parallel(extra, lambda d: self._domain_route((d, '/', d, (400, 401, 403, 404, 405, 421, 301, 302, 303, 307, 308)),
                 selected, entries, required=False, service_id=service.id), self.cancellation,
-                timeout=None, limit=8)
+                timeout=None, limit=4)
             for row in extras:
                 if row and row['ok']:
                     mappings[row['domain']] = row['ip']
+            for row in extras:
+                if row and row['ok']:
                     for target in row.get('redirects', []):
-                        if target['status'] == 'OK': mappings[target['domain']] = target['ip']
+                        if (target['status'] == 'OK' and target['domain'] in allowed_domains
+                                and target['domain'] not in mappings):
+                            mappings[target['domain']] = target['ip']
             report += [row or dict(domain=domain, label=domain, ok=False,
                                    details='Не подтверждён за отведённое время')
                        for domain, row in zip(extra, extras)]
@@ -485,6 +515,7 @@ class VerificationWorker(QThread):
         best.skipped_count = len(pool) - best.checked_count
         best.remaining_count = 0
         best.browser_required = browser_required
+        best.confirmed = confirmed and not browser_required
         best.route_message = ('Нужна браузерная проверка' if browser_required
                               else ('HTTPS отвечает · модель не проверена'
                                     if service.id == 'antigravity' else ''))
@@ -556,6 +587,7 @@ class BackgroundMonitorThread(QThread):
         self.provider_manager, self.storage = provider_manager, storage
         self._stop = Event()
         self._worker = None
+        self._worker_lock = RLock()
         now = time.monotonic()
         self._last_check_at = now
         self._next_update = now + 30
@@ -563,8 +595,10 @@ class BackgroundMonitorThread(QThread):
 
     def stop(self):
         self._stop.set()
-        if self._worker:
-            self._worker.cancel()
+        with self._worker_lock:
+            worker = self._worker
+        if worker:
+            worker.cancel()
 
     def run(self):
         while not self._stop.is_set():
@@ -610,18 +644,21 @@ class BackgroundMonitorThread(QThread):
                 self._last_check_at = time.monotonic() - interval + 10
                 return
             try:
-                self._worker = VerificationWorker(
+                worker = VerificationWorker(
                     self.catalog.list_favorites(),
                     self.hosts_manager,
                     self.provider_manager,
                     self.storage,
                     config.auto_fix_favorites,
                 )
-                self._worker.service_result.connect(self.service_updated.emit, Qt.DirectConnection)
-                if self._stop.is_set():
-                    self._worker.cancel()
-                self._worker.run()
+                worker.service_result.connect(self.service_updated.emit, Qt.DirectConnection)
+                with self._worker_lock:
+                    self._worker = worker
+                    if self._stop.is_set():
+                        worker.cancel()
+                worker.run()
             finally:
-                self._worker = None
+                with self._worker_lock:
+                    self._worker = None
                 self._last_check_at = time.monotonic()
                 self.provider_manager.operation_lock.release()

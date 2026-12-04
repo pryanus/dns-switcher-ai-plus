@@ -27,6 +27,10 @@ PROFILES = {
         ('daily-cloudcode-pa.googleapis.com', '/', 'Cloud Code API', (401, 403, 404)),
         ('antigravity.google', '/', 'Портал Antigravity', (301, 302, 303, 307, 308)),
     ],
+    'flow': [
+        ('flow.google.com', '/', 'Google Flow', (200, 301, 302, 303, 307, 308)),
+        ('aisandbox-pa.googleapis.com', '/', 'API генерации Flow', (401, 403, 404)),
+    ],
     'grok': [
         ('grok.com', '/', 'Приложение Grok', (301, 302, 303, 307, 308)),
         ('accounts.x.ai', '/sign-in', 'Вход xAI', (301, 302, 303, 307, 308)),
@@ -81,4 +85,7 @@ def account_note(service_id):
         return ('HTTP 404 с корректным TLS подтверждает только соединение с сервером; '
                 'работа модели (FAILED_PRECONDITION 400) требует авторизованного запроса в Antigravity IDE '
                 'и без входа не проверяется.')
+    if service_id == 'flow':
+        return ('DNS даёт только доступ к сайту flow.google.com и API aisandbox-pa.googleapis.com, '
+                'но не снимает региональный блок аккаунта Google — региональный блок обходите отдельно.')
     return 'Откройте сервис, проверьте вход и нужную функцию. Если не работает — «Другой маршрут».'

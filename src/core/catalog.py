@@ -91,19 +91,20 @@ RETIRED_SERVICES = {
 }
 
 BUILTIN_SERVICES: List[ServiceDef] = [
-    ServiceDef.from_dict({'id': 'chatgpt', 'name': 'ChatGPT (OpenAI)', 'category': 'Нейросети', 'primary_domain': 'chatgpt.com', 'domains': ['ab.chatgpt.com', 'android.chat.openai.com', 'api.openai.com', 'auth.openai.com', 'auth0.openai.com', 'bps.openai.com', 'cdn.oaistatic.com', 'cdn.platform.openai.com', 'chat.com', 'chat.openai.com', 'chatgpt.com', 'chatgpt.site', 'community.openai.com', 'developers.openai.com', 'files.oaiusercontent.com', 'help.openai.com', 'ios.chat.openai.com', 'labs.openai.com', 'oaistatic.com', 'oaiusercontent.com', 'openai.com', 'operator.chatgpt.com', 'platform.openai.com', 'sdmntpritalynorth.oaiusercontent.com', 'sdmntprnortheu.oaiusercontent.com', 'sdmntprpolandcentral.oaiusercontent.com', 'sdmntprukwest.oaiusercontent.com', 'sora.chatgpt.com', 'sora.com', 'status.openai.com', 'tcr9i.chat.openai.com', 'videos.openai.com', 'webrtc.chatgpt.com', 'www.chat.com', 'www.chatgpt.com', 'www.chatgpt.site', 'www.oaistatic.com', 'www.oaiusercontent.com', 'www.openai.com', 'www.sora.com'], 'test_path': '/', 'is_favorite': True, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
-    ServiceDef.from_dict({'id': 'gemini', 'name': 'Google Gemini', 'category': 'Нейросети', 'primary_domain': 'gemini.google.com', 'domains': ['alkalimakersuite-pa.clients6.google.com', 'bard.google.com', 'geller-pa.googleapis.com', 'gemini.google', 'gemini.google.com', 'geminiweb-pa.clients.google.com', 'geminiweb-pa.clients6.google.com', 'generativelanguage.googleapis.com', 'people-pa.clients6.google.com', 'proactivebackend-pa.googleapis.com', 'robinfrontend-pa.googleapis.com', 'signaler-pa.clients6.google.com', 'waa-pa.clients6.google.com'], 'test_path': '/', 'is_favorite': True, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
+    ServiceDef.from_dict({'id': 'chatgpt', 'name': 'ChatGPT (OpenAI)', 'category': 'Нейросети', 'primary_domain': 'chatgpt.com', 'domains': ['ab.chatgpt.com', 'android.chat.openai.com', 'api.openai.com', 'auth.openai.com', 'auth0.openai.com', 'bps.openai.com', 'cdn.oaistatic.com', 'cdn.platform.openai.com', 'chat.com', 'chat.openai.com', 'chatgpt.com', 'chatgpt.site', 'codex-cloud-environments.chatgpt.com', 'community.openai.com', 'developers.openai.com', 'files.oaiusercontent.com', 'help.openai.com', 'ios.chat.openai.com', 'labs.openai.com', 'oaistatic.com', 'oaiusercontent.com', 'openai.com', 'operator.chatgpt.com', 'platform.openai.com', 'sdmntpritalynorth.oaiusercontent.com', 'sdmntprnortheu.oaiusercontent.com', 'sdmntprpolandcentral.oaiusercontent.com', 'sdmntprukwest.oaiusercontent.com', 'sora.chatgpt.com', 'sora.com', 'status.openai.com', 'tcr9i.chat.openai.com', 'videos.openai.com', 'webrtc.chatgpt.com', 'ws.chatgpt.com', 'www.chat.com', 'www.chatgpt.com', 'www.chatgpt.site', 'www.oaistatic.com', 'www.oaiusercontent.com', 'www.openai.com', 'www.sora.com'], 'test_path': '/', 'is_favorite': True, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
+    ServiceDef.from_dict({'id': 'gemini', 'name': 'Google Gemini', 'category': 'Нейросети', 'primary_domain': 'gemini.google.com', 'domains': ['alkalimakersuite-pa.clients6.google.com', 'assistant-s3-pa.googleapis.com', 'bard.google.com', 'geller-pa.googleapis.com', 'gemini.google', 'gemini.google.com', 'geminiweb-pa.clients.google.com', 'geminiweb-pa.clients6.google.com', 'generativelanguage.googleapis.com', 'people-pa.clients6.google.com', 'proactivebackend-pa.googleapis.com', 'robinfrontend-pa.googleapis.com', 'signaler-pa.clients6.google.com', 'waa-pa.clients6.google.com', 'webchannel-alkalimakersuite-pa.clients6.google.com'], 'test_path': '/', 'is_favorite': True, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'claude', 'name': 'Claude (Anthropic)', 'category': 'Нейросети', 'primary_domain': 'claude.ai', 'domains': ['a-api.anthropic.com', 'a-cdn.anthropic.com', 'a.claude.ai', 'anthropic.com', 'api.anthropic.com', 'assets-proxy.anthropic.com', 'claude.ai', 'claude.com', 'claudeusercontent.com', 'console.anthropic.com', 'downloads.claude.ai', 'platform.claude.com', 's-cdn.anthropic.com', 'status.anthropic.com', 'support.anthropic.com', 'www.anthropic.com', 'www.claude.ai', 'www.claude.com', 'www.claudeusercontent.com'], 'test_path': '/login', 'is_favorite': True, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'antigravity', 'name': 'Google Antigravity', 'category': 'Нейросети', 'primary_domain': 'daily-cloudcode-pa.googleapis.com', 'domains': ['antigravity-pa.googleapis.com', 'antigravity-unleash.goog', 'antigravity.google', 'antigravity.googleapis.com', 'cloudcode-pa.googleapis.com', 'daily-cloudcode-pa.googleapis.com', 'www.antigravity-unleash.goog', 'www.antigravity.google'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Сервисы Google Antigravity IDE и Cloud Code API. Проверяются узлы авторизации и генерации кода.', 'icon': 'code', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'grok', 'name': 'Grok', 'category': 'Нейросети', 'primary_domain': 'grok.com', 'domains': ['accounts.x.ai', 'api.x.ai', 'assets.grok.com', 'assets.x.ai', 'grok.com', 'grok.x.ai', 'www.grok.com', 'www.x.ai', 'x.ai'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Нейросеть Grok (xAI). Проверяется основной сайт, авторизация accounts.x.ai и API.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'cursor', 'name': 'Cursor', 'category': 'Нейросети', 'primary_domain': 'cursor.com', 'domains': ['agentn.api2.cursor.sh', 'agentn.api3.cursor.sh', 'agentn.api4.cursor.sh', 'agentn.api5.cursor.sh', 'agentn.global.api2.cursor.sh', 'agentn.global.api3.cursor.sh', 'agentn.global.api4.cursor.sh', 'agentn.global.api5.cursor.sh', 'api2.cursor.sh', 'api3.cursor.sh', 'api4.cursor.sh', 'api5.cursor.sh', 'authenticate.cursor.sh', 'authenticator.cursor.sh', 'cursor.com', 'cursor.sh', 'downloads.cursor.com', 'origin.cursor.com', 'repo42.cursor.sh', 'us-asia.gcpp.cursor.sh', 'us-eu.gcpp.cursor.sh', 'us-only.gcpp.cursor.sh', 'www.cursor.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'code', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'trae', 'name': 'Trae.ai', 'category': 'Нейросети', 'primary_domain': 'www.trae.ai', 'domains': ['api-sg-central.trae.ai', 'api.trae.ai', 'trae.ai', 'www.trae.ai'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'AI-среда разработки Trae.ai. Поддерживает прямое подключение или обход через Smart DNS.', 'icon': 'code', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'copilot', 'name': 'Microsoft Copilot', 'category': 'Нейросети', 'primary_domain': 'copilot.microsoft.com', 'domains': ['copilot.microsoft.com', 'designer.microsoft.com', 'edgeservices.bing.com', 'sydney.bing.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Microsoft Copilot и Designer. Доступ восстанавливается через Geodema DNS, MALW и DNS-AI.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
-    ServiceDef.from_dict({'id': 'aistudio', 'name': 'Google AI Studio & NotebookLM', 'category': 'Нейросети', 'primary_domain': 'aistudio.google.com', 'domains': ['ai.google.dev', 'aistudio.google.com', 'makersuite.google.com', 'notebooklm.google', 'notebooklm.google.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Google AI Studio и NotebookLM. Восстановление доступа через Smart DNS провайдеров.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
+    ServiceDef.from_dict({'id': 'aistudio', 'name': 'Google AI Studio & NotebookLM', 'category': 'Нейросети', 'primary_domain': 'aistudio.google.com', 'domains': ['ai.google.dev', 'aistudio.google.com', 'aitestkitchen.withgoogle.com', 'jules.google.com', 'makersuite.google.com', 'notebooklm.google', 'notebooklm.google.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Google AI Studio, NotebookLM, AI Test Kitchen и Jules. Восстановление доступа через Smart DNS провайдеров.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'openrouter', 'name': 'OpenRouter', 'category': 'Нейросети', 'primary_domain': 'openrouter.ai', 'domains': ['eu.openrouter.ai', 'openrouter.ai', 'us.openrouter.ai', 'www.openrouter.ai'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'groq', 'name': 'Groq', 'category': 'Нейросети', 'primary_domain': 'console.groq.com', 'domains': ['api.groq.com', 'console.groq.com', 'groq.com', 'www.groq.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Быстрый инференс GroqCloud и API. Доступ через Geodema DNS, GeoHide и MALW.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'manus', 'name': 'Manus', 'category': 'Нейросети', 'primary_domain': 'manus.im', 'domains': ['api.manus.im', 'manus.im', 'www.manus.im'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'globe', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'stitch', 'name': 'Google Stitch', 'category': 'Нейросети', 'primary_domain': 'stitch.withgoogle.com', 'domains': ['stitch.withgoogle.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Есть в списках GEO-обхода провайдеров. Подбор проверяет сетевые узлы; нужные функции подтвердите в своём аккаунте.', 'icon': 'globe', 'routing_mode': 'geo'}),
+    ServiceDef.from_dict({'id': 'flow', 'name': 'Google Flow', 'category': 'Нейросети', 'primary_domain': 'flow.google.com', 'domains': ['aisandbox-pa.googleapis.com', 'flow.google', 'flow.google.com', 'labs.google', 'labs.google.com', 'www.flow.google', 'www.flow.google.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Google Flow (Veo / Labs): даёт доступ к сайту flow.google.com и API, но не обходит региональный блок аккаунта Google — его нужно обходить отдельно.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'githubcopilot', 'name': 'GitHub Copilot', 'primary_domain': 'api.individual.githubcopilot.com', 'domains': ['api.individual.githubcopilot.com', 'proxy.individual.githubcopilot.com'], 'category': 'Нейросети', 'is_favorite': False, 'is_custom': False, 'routing_mode': 'geo', 'description': 'GEO-маршруты из списков GeoHide / Geodema DNS. При подборе проверяется доступность адресов; функции аккаунта проверяются в сервисе.'}),
     ServiceDef.from_dict({'id': 'camel', 'name': 'Camel AI', 'category': 'Нейросети', 'primary_domain': 'camelai.com', 'domains': ['camelai.com', 'stream.camelai.com', 'www.camelai.com'], 'test_path': '/', 'is_favorite': False, 'is_custom': False, 'description': 'Платформа анализа данных Camel AI. Поддерживает прямое подключение с автоматической очисткой устаревших записей hosts.', 'icon': 'sparkles', 'routing_mode': 'geo'}),
     ServiceDef.from_dict({'id': 'hume', 'name': 'Hume AI', 'primary_domain': 'www.hume.ai', 'domains': ['hume.ai', 'www.hume.ai'], 'category': 'Нейросети', 'is_favorite': False, 'is_custom': False, 'routing_mode': 'geo', 'description': 'Голосовой ИИ Hume AI. Поддерживает прямое подключение или обход через Smart DNS.'}),
@@ -138,23 +139,24 @@ _RANK = {
     'groq': 10,
     'manus': 11,
     'stitch': 12,
-    'githubcopilot': 13,
-    'camel': 14,
-    'hume': 15,
-    'nvidia': 16,
-    'spotify': 17,
-    'deepl': 18,
-    'notion': 19,
-    'jetbrains': 20,
-    'make': 21,
-    'adobe': 22,
-    'capcut': 23,
-    'framer': 24,
-    'slack': 25,
-    'atlassian': 26,
-    'xbox-pc': 27,
-    'imgur': 28,
-    'amd': 29,
+    'flow': 13,
+    'githubcopilot': 14,
+    'camel': 15,
+    'hume': 16,
+    'nvidia': 17,
+    'spotify': 18,
+    'deepl': 19,
+    'notion': 20,
+    'jetbrains': 21,
+    'make': 22,
+    'adobe': 23,
+    'capcut': 24,
+    'framer': 25,
+    'slack': 26,
+    'atlassian': 27,
+    'xbox-pc': 28,
+    'imgur': 29,
+    'amd': 30,
 }
 
 class Catalog:
@@ -186,6 +188,20 @@ class Catalog:
 
     def add_service(self, service: ServiceDef) -> None:
         self._services[service.id] = service
+
+    def add_service_domains(self, service_id: str, domains: List[str]) -> List[str]:
+        s = self.get_service(service_id)
+        if not s:
+            return []
+        added = []
+        for raw in domains:
+            d = raw.strip().lower()
+            if d and d not in s.domains:
+                s.domains.append(d)
+                added.append(d)
+        if added:
+            s.domains.sort()
+        return added
 
     def remove_service(self, service_id: str) -> bool:
         s_id = service_id.lower().strip()

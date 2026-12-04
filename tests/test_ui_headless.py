@@ -302,6 +302,35 @@ class TestUIHeadless(unittest.TestCase):
         finally:
             dlg.close()
 
+    def test_user_can_add_extra_domains_and_persist_favorites_and_provider_toggle(self):
+        from providers.custom import CustomProvider
+        card = self.window.service_cards['spotify']
+        card.extra_domain_input.setText('my-extra.spotify.com, api2.spotify.com')
+        card.add_domain_btn.click()
+        self.assertIn('my-extra.spotify.com', self.catalog.get_service('spotify').domains)
+        self.assertIn('api2.spotify.com', card.domains_label.text())
+        reloaded = StorageManager(str(self.data_dir))
+        self.assertIn('my-extra.spotify.com', reloaded.config.service_extra_domains.get('spotify', []))
+
+        custom_site = ServiceDef(id='custom_fav_test', name='MyFav', category='НоваяКат',
+                                 primary_domain='myfav.example', domains=['myfav.example'],
+                                 is_favorite=True, is_custom=True)
+        self.window._on_custom_site_added(custom_site)
+        self.assertIn('custom_fav_test', StorageManager(str(self.data_dir)).config.favorites)
+        self.assertNotEqual(self.window.category_combo.findData('НоваяКат'), -1)
+
+        cp = CustomProvider('custom_toggle_test', 'MyDoH', CustomProvider.TYPE_DOH, 'https://example.com/dns-query')
+        from unittest.mock import patch
+        with patch('ui.main_window.QMessageBox.information'):
+            self.window._on_custom_provider_added(cp)
+        dlg = SettingsDialog(self.storage, self.hosts_mgr, self.provider_mgr, parent=self.window)
+        try:
+            dlg._on_provider_toggle('custom_toggle_test', False)
+        finally:
+            dlg.close()
+        saved_cp = next(p for p in StorageManager(str(self.data_dir)).config.custom_providers if p['id'] == 'custom_toggle_test')
+        self.assertFalse(saved_cp['enabled'])
+
 
 
 if __name__ == "__main__":

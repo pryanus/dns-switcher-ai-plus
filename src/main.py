@@ -109,17 +109,17 @@ def main():
     cache_dir = str(storage.data_dir / "cache")
     provider_mgr = ProviderManager(cache_dir=cache_dir)
 
-    # Apply saved provider enabled states
-    for pid, enabled in storage.config.providers_enabled.items():
-        provider_mgr.set_provider_enabled(pid, enabled)
-
-    # Restore custom providers
+    # Restore custom providers before applying saved enabled flags
     for cp_data in storage.config.custom_providers:
         try:
             cp = CustomProvider.from_dict(cp_data, cache_dir=cache_dir)
             provider_mgr.add_custom_provider(cp)
         except Exception:
             pass
+
+    # Apply saved provider enabled states
+    for pid, enabled in storage.config.providers_enabled.items():
+        provider_mgr.set_provider_enabled(pid, enabled)
 
     # 4. Initialize Catalog
     custom_services = []
@@ -131,6 +131,8 @@ def main():
             pass
 
     catalog = Catalog(custom_services=custom_services)
+    for sid, extra_domains in storage.config.service_extra_domains.items():
+        catalog.add_service_domains(sid, extra_domains)
 
     # Apply favorite states from config
     for service in catalog.list_all():

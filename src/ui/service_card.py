@@ -6,7 +6,7 @@ from typing import Optional, Dict, List
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QToolButton, QLineEdit, QSizePolicy
 from core.verifier import ServiceStatus
-from core.validation import public_ip
+from core.validation import public_ip, domain_name
 from core.service_checks import account_note
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtCore import QUrl
@@ -18,6 +18,7 @@ class ServiceCard(QWidget):
     favorite_toggled = Signal(str, bool)
     hide_requested = Signal(str)
     route_feedback = Signal(str, str)
+    domains_added = Signal(str, list)
 
     def __init__(self, service, current_ip=None, route_info=None, parent=None):
         super().__init__(parent)
@@ -108,6 +109,15 @@ class ServiceCard(QWidget):
         self.domains_label.setWordWrap(True)
         self.domains_label.setStyleSheet('font-size: 14px; color: #aaaab2;')
         self.detail_layout.addWidget(self.domains_label)
+        add_domain_row = QHBoxLayout()
+        self.extra_domain_input = QLineEdit()
+        self.extra_domain_input.setPlaceholderText('Добавить свои домены (через запятую или пробел)')
+        add_domain_row.addWidget(self.extra_domain_input)
+        self.add_domain_btn = QPushButton('+ Домен')
+        self.add_domain_btn.setToolTip('Добавить дополнительные домены в этот сервис')
+        self.add_domain_btn.clicked.connect(self._on_add_domains)
+        add_domain_row.addWidget(self.add_domain_btn)
+        self.detail_layout.addLayout(add_domain_row)
         self.result_label = QLabel(self.route_info.get('details') or
             (service.description if service.routing_mode != 'geo' else account_note(service.id)))
         self.result_label.setWordWrap(True)
@@ -155,6 +165,31 @@ class ServiceCard(QWidget):
             return
         self.apply_ip_requested.emit(self.service.id, ip, 'Вручную')
 
+    def _on_add_domains(self):
+        raw_items = self.extra_domain_input.text().replace(',', ' ').split()
+        if not raw_items:
+            return
+        parsed = []
+        for item in raw_items:
+            cleaned = item.strip().lower()
+            if cleaned.startswith(('http://', 'https://')):
+                cleaned = cleaned.split('://', 1)[1].split('/', 1)[0]
+            else:
+                cleaned = cleaned.split('/', 1)[0]
+            try:
+                valid = domain_name(cleaned)
+            except (ValueError, UnicodeError):
+                self.result_label.setText(f'Некорректный домен: {item}')
+                return
+            if valid not in parsed:
+                parsed.append(valid)
+        if parsed:
+            self.extra_domain_input.clear()
+            self.domains_added.emit(self.service.id, parsed)
+
+    def refresh_domains_label(self):
+        self.domains_label.setText('Домены: ' + ', '.join(self.service.domains))
+
     def toggle_expanded(self):
         self.is_expanded = not self.is_expanded
         self.detail_widget.setVisible(self.is_expanded)
@@ -179,7 +214,8 @@ class ServiceCard(QWidget):
                                suggested=getattr(result, 'suggested', False),
                                route_message=getattr(result, 'route_message', ''),
                                outcome=getattr(result, 'outcome', ''),
-                               confirmable=getattr(result, 'confirmable', True))
+                               confirmable=getattr(result, 'confirmable', True),
+                               confirmed=getattr(result, 'confirmed', self.route_info.get('confirmed', False)))
         self.result_label.setText(result.details)
         self._update_display()
 
@@ -244,7 +280,9 @@ class ServiceCard(QWidget):
             layout.addWidget(label, 1)
             if (candidate['status'] == 'OK' or candidate.get('routable')) and candidate.get('domain', self.service.primary_domain) == self.service.primary_domain:
                 button = QPushButton('Выбрать')
-                button.clicked.connect(lambda checked=False, c=candidate:
-                    self.apply_ip_requested.emit(self.service.id, c['ip'], c['provider_name']))
+                sources = candidate.get('sources') or []
+                primary_provider = sources[0]['name'] if sources and isinstance(sources[0], dict) and sources[0].get('name') else candidate['provider_name']
+                button.clicked.connect(lambda checked=False, ip=candidate['ip'], pname=primary_provider:
+                    self.apply_ip_requested.emit(self.service.id, ip, pname))
                 layout.addWidget(button)
             self.candidates_box.addWidget(row)

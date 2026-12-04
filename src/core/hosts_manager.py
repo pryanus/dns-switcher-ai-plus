@@ -251,7 +251,10 @@ class HostsManager:
             self.create_backup(tag="before_restore")
 
         try:
-            shutil.copy2(str(src), str(self.hosts_path))
+            ElevationHelper.copy_file_direct(str(src), str(self.hosts_path))
+            system_hosts = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/drivers/etc/hosts"
+            if self.hosts_path.resolve() == system_hosts.resolve():
+                ElevationHelper.flush_dns_cache()
         except PermissionError:
             success = ElevationHelper.copy_file_elevated(str(src), str(self.hosts_path), flush_dns=True)
             if not success:

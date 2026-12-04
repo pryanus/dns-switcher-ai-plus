@@ -93,14 +93,15 @@ class GeoHideProvider(BaseProvider):
     def _save_cache(self) -> None:
         cache_p = self._cache_file
         if cache_p:
-            data = {
-                "last_updated": self.last_updated,
-                "region": self.region,
-                "domain_ips": self._domain_ips,
-                "ips": self.known_ips,
-                "domains": sorted(list(self.supported_domains)),
-            }
-            cache_p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            with self._cache_lock:
+                data = {
+                    "last_updated": self.last_updated,
+                    "region": self.region,
+                    "domain_ips": dict(self._domain_ips),
+                    "ips": list(self.known_ips),
+                    "domains": sorted(list(self.supported_domains)),
+                }
+            self._write_json_atomic(cache_p, data)
 
     def fetch_candidates(self, domain: str) -> List[CandidateIP]:
         """
@@ -112,8 +113,6 @@ class GeoHideProvider(BaseProvider):
 
         clean_d = domain.lower().strip()
         ips = list(self._domain_ips.get(clean_d, []))
-        if self.region == "RU" and ips and "159.194.200.33" in self.known_ips and "159.194.200.33" not in ips:
-            ips.insert(0, "159.194.200.33")
         return [CandidateIP(ip, self.id, self.name, self.region) for ip in ips]
 
     def update_database(self) -> bool:

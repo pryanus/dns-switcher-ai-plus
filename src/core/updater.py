@@ -16,7 +16,7 @@ import httpx
 from PySide6.QtCore import QThread, Signal
 from core.network import Cancellation, Cancelled
 
-VERSION = '1.2.0'
+VERSION = '1.2.1'
 REPOSITORY = 'pryanus/dns-switcher-ai-plus'
 ASSET_NAME = 'DNS_Switcher_AI_Plus.exe'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
@@ -83,7 +83,10 @@ def download_release(info, client, token, progress=lambda value: None):
             validate_download_url(url)
             with client.stream('GET', url) as response:
                 if response.status_code in (301, 302, 303, 307, 308):
-                    url = str(response.url.join(response.headers['location']))
+                    location = response.headers.get('location', '')
+                    if not location:
+                        raise ValueError('Перенаправление без адреса загрузки')
+                    url = str(response.url.join(location))
                     continue
                 response.raise_for_status()
                 with path.open('wb') as stream:
@@ -185,8 +188,10 @@ try {{
   Add-Type -AssemblyName System.Windows.Forms;
   [System.Windows.Forms.MessageBox]::Show('Не удалось установить обновление. Предыдущий EXE сохранён. Запустите программу вручную.' + [Environment]::NewLine + $_.Exception.Message,'DNS Switcher AI+');
 }} finally {{
-  if (Test-Path -LiteralPath $stage) {{ Remove-Item -LiteralPath $stage -Force }};
+  if (Test-Path -LiteralPath $stage) {{ Remove-Item -LiteralPath $stage -Force -ErrorAction SilentlyContinue }};
   Remove-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue;
+  $srcDir = [System.IO.Path]::GetDirectoryName($source);
+  if ($srcDir -and ([System.IO.Path]::GetFileName($srcDir) -like 'dns-switcher-update-*')) {{ Remove-Item -LiteralPath $srcDir -Recurse -Force -ErrorAction SilentlyContinue }};
 }}"""
 
 

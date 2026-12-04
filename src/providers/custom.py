@@ -7,7 +7,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 import httpx
-import dns.query
 import dns.message
 import dns.query
 import dns.rdatatype
@@ -70,13 +69,14 @@ class CustomProvider(BaseProvider):
     def _save_cache(self) -> None:
         cache_p = self._cache_file
         if cache_p:
-            data = {
-                "last_updated": self.last_updated,
-                "provider_type": self.provider_type,
-                "endpoint_or_ip": self.endpoint_or_ip,
-                "resolved_ips": self._ip_cache,
-            }
-            cache_p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            with self._cache_lock:
+                data = {
+                    "last_updated": self.last_updated,
+                    "provider_type": self.provider_type,
+                    "endpoint_or_ip": self.endpoint_or_ip,
+                    "resolved_ips": dict(self._ip_cache),
+                }
+            self._write_json_atomic(cache_p, data)
 
     def to_dict(self) -> Dict:
         base = super().to_dict()
@@ -167,10 +167,16 @@ class CustomProvider(BaseProvider):
         """Sends standard DNS query to the specified resolver without altering system DNS."""
         try:
             query = dns.message.make_query(domain, dns.rdatatype.A)
-            # Default to port 53 if not specified
-            parts = self.endpoint_or_ip.split(":")
-            ip = parts[0]
-            port = int(parts[1]) if len(parts) > 1 else 53
+            raw = self.endpoint_or_ip.strip()
+            if raw.startswith("[") and "]" in raw:
+                host_part, _, rest = raw[1:].partition("]")
+                ip = host_part
+                port = int(rest[1:]) if rest.startswith(":") and rest[1:].isdigit() else 53
+            elif raw.count(":") == 1:
+                ip, port_str = raw.split(":", 1)
+                port = int(port_str)
+            else:
+                ip, port = raw, 53
             resp = dns.query.udp(query, ip, port=port, timeout=3.0)
             ips = []
             for rrset in resp.answer:
@@ -188,9 +194,11 @@ class CustomProvider(BaseProvider):
                 # Could be a web URL or local file path
                 content = ""
                 if self.endpoint_or_ip.startswith("http://") or self.endpoint_or_ip.startswith("https://"):
-                    with httpx.Client(timeout=10.0) as client:
+                    with httpx.Client(timeout=10.0, follow_redirects=True) as client:
                         resp = client.get(self.endpoint_or_ip)
                         if resp.status_code == 200:
+                            if len(resp.content) > 5_000_000:
+                                raise ValueError("Слишком большой файл hosts (>5 МБ)")
                             content = resp.text
                 else:
                     p = Path(self.endpoint_or_ip)

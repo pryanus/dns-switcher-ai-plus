@@ -54,11 +54,12 @@ class DnsAiProvider(BaseProvider):
     def _save_cache(self) -> None:
         cache_p = self._cache_file
         if cache_p:
-            data = {
-                "last_updated": self.last_updated,
-                "resolved_ips": self._ip_cache,
-            }
-            cache_p.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            with self._cache_lock:
+                data = {
+                    "last_updated": self.last_updated,
+                    "resolved_ips": dict(self._ip_cache),
+                }
+            self._write_json_atomic(cache_p, data)
 
     def resolve_domain_doh(self, domain: str, timeout: float = 3.5) -> List[str]:
         clean_d = domain.strip().lower()

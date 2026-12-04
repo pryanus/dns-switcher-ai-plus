@@ -3,9 +3,10 @@ AddDialog: Modal window for adding custom services or custom DNS providers.
 """
 
 from urllib.parse import urlparse
+import ipaddress
 import re
 import uuid
-from core.validation import domain_name, parse_hosts
+from core.validation import domain_name, parse_hosts, public_ip
 from typing import List, Optional
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -232,11 +233,20 @@ class AddDialog(QDialog):
         if p_type == CustomProvider.TYPE_MANUAL:
             lines = self.manual_text_edit.toPlainText().splitlines()
             for line in lines:
-                parts = line.strip().split()
+                parts = line.partition('#')[0].strip().split()
                 if len(parts) >= 2:
-                    ip = parts[0]
+                    try:
+                        ip = public_ip(parts[0])
+                    except ValueError:
+                        QMessageBox.warning(self, "Некорректный IP", f"Ожидался публичный IP: {parts[0]}")
+                        return
                     for d in parts[1:]:
-                        static_mappings[d.lower().strip()] = ip
+                        try:
+                            clean_d = domain_name(self._clean_domain(d))
+                        except (ValueError, UnicodeError):
+                            QMessageBox.warning(self, "Некорректный домен", d)
+                            return
+                        static_mappings[clean_d] = ip
             if not static_mappings:
                 QMessageBox.warning(self, "Ошибка", "Укажите хотя бы одну пару 'IP домен'.")
                 return
@@ -244,6 +254,27 @@ class AddDialog(QDialog):
             if not endpoint:
                 QMessageBox.warning(self, "Ошибка", "Укажите эндпоинт или IP адрес провайдера.")
                 return
+            if p_type == CustomProvider.TYPE_DOH:
+                parsed = urlparse(endpoint)
+                if parsed.scheme != "https" or not parsed.hostname:
+                    QMessageBox.warning(self, "Некорректный DoH URL", "Укажите HTTPS-ссылку вида https://example.com/dns-query.")
+                    return
+            elif p_type == CustomProvider.TYPE_PLAIN_DNS:
+                raw = endpoint.strip()
+                if raw.startswith("[") and "]" in raw:
+                    host_part, _, rest = raw[1:].partition("]")
+                    port_str = rest[1:] if rest.startswith(":") else ""
+                elif raw.count(":") == 1:
+                    host_part, port_str = raw.split(":", 1)
+                else:
+                    host_part, port_str = raw, ""
+                try:
+                    ipaddress.ip_address(host_part)
+                    if port_str and not (port_str.isdigit() and 1 <= int(port_str) <= 65535):
+                        raise ValueError("Некорректный порт")
+                except ValueError:
+                    QMessageBox.warning(self, "Некорректный DNS", "Укажите IPv4/IPv6 адрес DNS-сервера (опционально :порт).")
+                    return
 
         p_id = "custom_prov_" + uuid.uuid4().hex[:12]
         new_provider = CustomProvider(
