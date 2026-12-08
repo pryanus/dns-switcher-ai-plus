@@ -50,7 +50,7 @@
 
 | Провайдер | Подключение | Сайт / источник |
 | :--- | :--- | :--- |
-| **GeoHide (RU / EU / US)** | Региональные базы + кэш | [geohide.ru](https://geohide.ru/) *(узлы EU и RU сейчас временно недоступны — их можно отключить в настройках)* |
+| **GeoHide (RU / EU / US)** | Региональные базы + кэш | [geohide.ru](https://geohide.ru/) |
 | **Geodema DNS** | DoH (`dns.geodema.love`) + кэш | `https://dns.geodema.love/dns-query` |
 | **Zapret DNS** | DoH (`dns.zapret.moe`) + кэш | [dns.zapret.moe](https://dns.zapret.moe/) |
 | **MALW DNS** | DoH + список `hosts` | [ImMALWARE/dns.malw.link](https://github.com/ImMALWARE/dns.malw.link) |
