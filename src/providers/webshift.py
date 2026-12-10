@@ -29,7 +29,6 @@ class WebShiftDnsProvider(BaseProvider):
         "www.deepl.com",
         "chatgpt.com",
         "gemini.google.com",
-        "miro.com",
     )
 
     def __init__(

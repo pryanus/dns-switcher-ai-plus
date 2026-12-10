@@ -234,13 +234,13 @@ class Regressions(unittest.TestCase):
 
     def test_catalog_focus_and_stable_priority(self):
         services = Catalog().list_all()
-        self.assertEqual(len(services), 31)
+        self.assertEqual(len(services), 30)
         self.assertEqual([s.id for s in services[:4]], ['chatgpt', 'gemini', 'claude', 'antigravity'])
         self.assertEqual({s.id for s in Catalog().list_favorites()}, {'spotify', 'chatgpt', 'gemini', 'claude'})
         self.assertTrue({'steam', 'ea', 'battlenet', 'epicgames', 'xbox', 'playstation', 'twitter', 'youtube', 'discord', 'twitch', 'opencode', 'windsurf', 'disneyplus', 'paramountplus'}.isdisjoint({s.id for s in services}))
         self.assertEqual(len({s.id for s in services}), len(services))
         self.assertTrue({'canva', 'deezer', 'sora', 'elevenlabs', 'reve', 'cerebras', 'genspark', 'crunchyroll'}.isdisjoint({s.id for s in services}))
-        self.assertTrue({'deepl', 'make', 'miro', 'framer', 'antigravity', 'flow', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
+        self.assertTrue({'deepl', 'make', 'framer', 'antigravity', 'flow', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
         gemini_domains = set(Catalog().get_service('gemini').domains)
         antigravity_domains = set(Catalog().get_service('antigravity').domains)
         self.assertTrue(gemini_domains.isdisjoint(antigravity_domains))

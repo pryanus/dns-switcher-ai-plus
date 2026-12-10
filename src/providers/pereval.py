@@ -33,7 +33,6 @@ class PerevalDnsProvider(BaseProvider):
         "cursor.com",
         "www.deepl.com",
         "copilot.microsoft.com",
-        "miro.com",
     )
 
     def __init__(

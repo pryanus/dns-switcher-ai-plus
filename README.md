@@ -37,7 +37,7 @@
 | Категория | Сервисы |
 | :--- | :--- |
 | **Нейросети и AI** | ChatGPT (OpenAI), Google Gemini, Claude (Anthropic), Google AI Studio & NotebookLM, Google Antigravity, Google Flow, Google Stitch, Cursor, GitHub Copilot, Microsoft Copilot, OpenRouter, Groq, Trae.ai, Manus, Camel AI, Hume AI, NVIDIA AI (NIM / NGC) |
-| **Разработка и работа** | JetBrains, Notion, Miro, DeepL, Adobe / Firefly, Make, Framer, Atlassian (Jira / Trello), AMD |
+| **Разработка и работа** | JetBrains, Notion, DeepL, Adobe / Firefly, Make, Framer, Atlassian (Jira / Trello), AMD |
 | **Медиа и прочее** | Spotify, CapCut, Slack, Imgur, Xbox (PC / Game Pass) |
 
 Через кнопку **«+ Добавить»** можно добавить любой другой сервис со своим списком доменов.
@@ -100,7 +100,7 @@ DNS_Switcher_AI_Plus.exe --diagnose --output diagnostics.json
 
 ### 1.2.2
 - Добавлены новые провайдеры: **Перевал DNS** (`https://free.pereval.top/dns-query`, резервный DoH + кэш) и **WebShift DNS** (`31.31.207.68` + кэш).
-- В каталог сервисов добавлен **Miro** (`miro.com` и связанные домены).
+- **Скрытые сервисы:** добавлена кнопка удаления (`✕`) справа от пользовательских сервисов в меню «Скрытые», чтобы их можно было удалить навсегда.
 - **Улучшения фонового автоисправления и обновлений:** добавлена повторная контрольная проверка перед автозаменой маршрута, тихая проверка новой версии при запуске (пометка на кнопке «Настройки»), увеличен таймаут загрузки обновления (20 сек) и добавлена автоочистка старых `.previous-*` копий EXE.
 - Кнопка **«Сбросить DNS всех сервисов»** в настройках выделена красным для визуальной защиты от случайного нажатия.
 

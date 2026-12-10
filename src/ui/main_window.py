@@ -10,7 +10,7 @@ from PySide6.QtGui import QIcon, QDesktopServices
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QLineEdit, QScrollArea, QTabWidget, QProgressBar,
-    QMessageBox, QToolButton, QComboBox, QMenu
+    QMessageBox, QToolButton, QComboBox, QMenu, QWidgetAction
 )
 
 from core.catalog import Catalog, ServiceDef
@@ -350,7 +350,8 @@ class MainWindow(QMainWindow):
             else:
                 self.all_layout.insertWidget(self.all_layout.count() - 1, card)
         self.count_label.setText(f'{len(all_services)} сервисов')
-        self.hidden_btn.setText(f'Скрытые: {len(self.catalog.hidden_services)}')
+        visible_hidden = sum(1 for sid in self.catalog.hidden_services if self.catalog.get_service(sid))
+        self.hidden_btn.setText(f'Скрытые: {visible_hidden}')
         self._filter_services(query)
         QTimer.singleShot(0, lambda: [bar.setValue(value) for bar, value in positions])
 
@@ -402,11 +403,80 @@ class MainWindow(QMainWindow):
         self.hidden_menu.clear()
         for service_id in sorted(self.catalog.hidden_services):
             service = self.catalog.get_service(service_id)
-            if service:
-                action = self.hidden_menu.addAction('Вернуть ' + service.name)
-                action.triggered.connect(lambda checked=False, sid=service_id: self._restore_service(sid))
+            if not service:
+                continue
+            row = QWidget(self.hidden_menu)
+            row.setStyleSheet('background: transparent;')
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(4, 2, 4, 2)
+            row_layout.setSpacing(6)
+
+            restore_btn = QPushButton('Вернуть ' + service.name, row)
+            restore_btn.setCursor(Qt.PointingHandCursor)
+            restore_btn.setStyleSheet(
+                'QPushButton { background: transparent; border: none; text-align: left; '
+                'padding: 6px 10px; min-height: 18px; color: #f0f0f2; border-radius: 6px; }'
+                'QPushButton:hover { background: #293a52; color: #99c0fa; }'
+            )
+            restore_btn.clicked.connect(
+                lambda checked=False, sid=service_id: (self.hidden_menu.close(), self._restore_service(sid))
+            )
+            row_layout.addWidget(restore_btn, 1)
+
+            if service.is_custom:
+                del_btn = QPushButton('✕', row)
+                del_btn.setObjectName(f'deleteHidden_{service_id}')
+                del_btn.setFixedSize(28, 28)
+                del_btn.setCursor(Qt.PointingHandCursor)
+                del_btn.setToolTip(f'Удалить «{service.name}» навсегда')
+                del_btn.setStyleSheet(
+                    'QPushButton { background: transparent; border: 1px solid transparent; '
+                    'padding: 0px; min-height: 0px; color: #aaaab2; border-radius: 6px; font-size: 14px; }'
+                    'QPushButton:hover { background: #522328; border-color: #991b1b; color: #fca5a5; }'
+                )
+                del_btn.clicked.connect(
+                    lambda checked=False, sid=service_id: (self.hidden_menu.close(), self._delete_hidden_service(sid))
+                )
+                row_layout.addWidget(del_btn)
+
+            widget_action = QWidgetAction(self.hidden_menu)
+            widget_action.setDefaultWidget(row)
+            self.hidden_menu.addAction(widget_action)
         if not self.hidden_menu.actions():
             self.hidden_menu.addAction('Скрытых сервисов нет').setEnabled(False)
+
+    def _delete_hidden_service(self, service_id: str) -> None:
+        service = self.catalog.get_service(service_id)
+        if not service or not service.is_custom:
+            return
+        if self.active_worker and self.active_worker.isRunning():
+            self.note_label.setText('Дождитесь завершения проверки и повторите удаление.')
+            return
+        if not self.provider_manager.operation_lock.acquire(blocking=False):
+            self.note_label.setText('Дождитесь завершения фоновой проверки и повторите удаление.')
+            return
+        try:
+            try:
+                self.hosts_manager.remove_service_entries(service.name, service.domains)
+            except Exception:
+                pass
+            self.catalog.hidden_services.discard(service_id)
+            self.catalog.remove_service(service_id)
+            self.storage.config.hidden_services = sorted(self.catalog.hidden_services)
+            self.storage.config.custom_services = [
+                item for item in self.storage.config.custom_services if item.get('id') != service_id
+            ]
+            if service_id in self.storage.config.favorites:
+                self.storage.config.favorites.remove(service_id)
+            self.storage.config.active_routes.pop(service_id, None)
+            self.storage.config.rejected_routes.pop(service_id, None)
+            self.storage.config.service_extra_domains.pop(service_id, None)
+            self._session_results.pop(service_id, None)
+            self.storage.save_config()
+        finally:
+            self.provider_manager.operation_lock.release()
+        self._populate_services()
+        self.note_label.setText(f'Сервис «{service.name}» удалён.')
 
     def _restore_service(self, service_id):
         self.catalog.hidden_services.discard(service_id)

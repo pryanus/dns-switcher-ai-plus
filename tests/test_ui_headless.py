@@ -341,6 +341,23 @@ class TestUIHeadless(unittest.TestCase):
         self.assertIn('v9.9.9', self.window.settings_btn.text())
         self.assertEqual(self.window._available_update['version'], '9.9.9')
 
+    def test_hidden_custom_service_can_be_permanently_deleted_from_menu(self):
+        from PySide6.QtWidgets import QPushButton
+        custom_site = ServiceDef(id='temp_hidden_site', name='TempSite', category='Другие',
+                                 primary_domain='tempsite.example', domains=['tempsite.example'],
+                                 is_favorite=False, is_custom=True)
+        self.window._on_custom_site_added(custom_site)
+        self.window._hide_service('temp_hidden_site')
+        self.window._populate_hidden_menu()
+        del_btn = self.window.hidden_menu.findChild(QPushButton, 'deleteHidden_temp_hidden_site')
+        self.assertIsNotNone(del_btn)
+        del_btn.click()
+        self.assertIsNone(self.catalog.get_service('temp_hidden_site'))
+        self.assertNotIn('temp_hidden_site', self.catalog.hidden_services)
+        reloaded = StorageManager(str(self.data_dir))
+        self.assertNotIn('temp_hidden_site', reloaded.config.hidden_services)
+        self.assertFalse(any(s.get('id') == 'temp_hidden_site' for s in reloaded.config.custom_services))
+
 
 if __name__ == "__main__":
     unittest.main()
