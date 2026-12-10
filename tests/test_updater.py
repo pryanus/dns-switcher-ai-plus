@@ -69,7 +69,8 @@ class Updates(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dns-update-quote'") as directory:
             root = Path(directory)
             source, target = root / 'download.exe', root / 'app.exe'
-            source.write_bytes(b'MZnew'); target.write_bytes(b'MZold')
+            stale_prev = root / 'app.exe.previous-stale001'
+            source.write_bytes(b'MZnew'); target.write_bytes(b'MZold'); stale_prev.write_bytes(b'MZolder')
             # Перехватываем только запуск: заменяются исключительно наши временные файлы.
             script = "function Start-Process { param($FilePath,$ArgumentList,$WindowStyle) };\n"
             script += installer_script(source, target, hashlib.sha256(b'MZnew').hexdigest(),
@@ -81,7 +82,10 @@ class Updates(unittest.TestCase):
                 capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
             self.assertEqual(result.returncode, 0)
             self.assertEqual(target.read_bytes(), b'MZnew')
-            self.assertEqual(next(root.glob('app.exe.previous-*')).read_bytes(), b'MZold')
+            backups = list(root.glob('app.exe.previous-*'))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_bytes(), b'MZold')
+            self.assertFalse(stale_prev.exists())
             self.assertFalse(source.exists())
 
 

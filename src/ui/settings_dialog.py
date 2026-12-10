@@ -74,6 +74,8 @@ class SettingsDialog(QDialog):
         tabs.addTab(app_tab, 'Обновление')
         main_layout.addWidget(tabs)
         self.reset_all_dns_btn = QPushButton('Сбросить DNS всех сервисов', self)
+        self.reset_all_dns_btn.setProperty('class', 'dangerBtn')
+        self.reset_all_dns_btn.setCursor(Qt.PointingHandCursor)
         self.reset_all_dns_btn.setToolTip('Удалить только блоки DNS Switcher. Все исходные записи hosts сохраняются.')
         self.reset_all_dns_btn.clicked.connect(self._reset_all_dns)
         main_layout.addWidget(self.reset_all_dns_btn)

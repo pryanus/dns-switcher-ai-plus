@@ -18,13 +18,15 @@ class VerificationWorker(QThread):
     error_occurred = Signal(str)
 
     def __init__(self, services, hosts_manager, provider_manager, storage,
-                 auto_fix=False, parent=None, forced=None, rotate=False, prefer_provider_order=False):
+                 auto_fix=False, parent=None, forced=None, rotate=False, prefer_provider_order=False,
+                 confirm_failure=False):
         super().__init__(parent)
         self.services, self.hosts_manager = services, hosts_manager
         self.provider_manager, self.storage = provider_manager, storage
         self.auto_fix, self.forced = auto_fix, forced
         self.rotate = rotate
         self.prefer_provider_order = prefer_provider_order
+        self.confirm_failure = confirm_failure
         self.cancellation = Cancellation()
         self._is_cancelled = False
         self._domain_pools = {}
@@ -285,16 +287,27 @@ class VerificationWorker(QThread):
                 resolved = parallel([service.primary_domain], self._resolve,
                                     self.cancellation, timeout=1.5)[0]
                 ips = resolved or []
-            probes = parallel(ips[:2], lambda ip: self._probe(ip, primary[0], primary[1], primary[3]),
-                              self.cancellation, timeout=7)
-            good = next((probe for probe in probes if probe and probe.is_routable), None)
-            if good:
-                selected_current = CandidateIP(good.ip, 'current', 'Из hosts')
-                critical = parallel([c for c in checks if c[0] != service.primary_domain],
-                    lambda c: self._domain_route(c, selected_current, entries, current=True),
-                    self.cancellation, timeout=12, limit=8)
-                if not all(row and row['ok'] for row in critical):
-                    good = None
+            def check_current_once():
+                probes = parallel(ips[:2], lambda ip: self._probe(ip, primary[0], primary[1], primary[3]),
+                                  self.cancellation, timeout=7)
+                probe_good = next((probe for probe in probes if probe and probe.is_routable), None)
+                crit_rows = []
+                if probe_good:
+                    selected_current = CandidateIP(probe_good.ip, 'current', 'Из hosts')
+                    crit_rows = parallel([c for c in checks if c[0] != service.primary_domain],
+                        lambda c: self._domain_route(c, selected_current, entries, current=True),
+                        self.cancellation, timeout=12, limit=8)
+                    if not all(row and row['ok'] for row in crit_rows):
+                        probe_good = None
+                return probe_good, crit_rows
+
+            good, critical = check_current_once()
+            if not good and self.confirm_failure and self.auto_fix and current_ips:
+                self.cancellation.event.wait(1.5)
+                self.cancellation.check()
+                with self._pools_lock:
+                    self._domain_pools.clear()
+                good, critical = check_current_once()
             if good:
                 active = dict(self.storage.get_active_route(service.id) or {})
                 provider_name = self._infer_provider_name(
@@ -650,6 +663,7 @@ class BackgroundMonitorThread(QThread):
                     self.provider_manager,
                     self.storage,
                     config.auto_fix_favorites,
+                    confirm_failure=True,
                 )
                 worker.service_result.connect(self.service_updated.emit, Qt.DirectConnection)
                 with self._worker_lock:

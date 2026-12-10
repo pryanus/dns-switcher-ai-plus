@@ -31,10 +31,6 @@ PROFILES = {
         ('flow.google.com', '/', 'Google Flow', (200, 301, 302, 303, 307, 308)),
         ('aisandbox-pa.googleapis.com', '/', 'API генерации Flow', (401, 403, 404)),
     ],
-    'grok': [
-        ('grok.com', '/', 'Приложение Grok', (301, 302, 303, 307, 308)),
-        ('accounts.x.ai', '/sign-in', 'Вход xAI', (301, 302, 303, 307, 308)),
-    ],
     'spotify': [
         ('open.spotify.com', '/', 'Веб-плеер', (302, 307)),
         ('accounts.spotify.com', '/login', 'Вход', (302, 303, 307)),

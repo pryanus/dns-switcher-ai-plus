@@ -13,8 +13,10 @@ from providers.base import BaseProvider, CandidateIP
 from providers.geohide import GeoHideProvider
 from providers.geodema import GeodemaDnsProvider
 from providers.zapret import ZapretDnsProvider
+from providers.pereval import PerevalDnsProvider
 from providers.malw import MalwDnsProvider
 from providers.magic import MagicDnsProvider
+from providers.webshift import WebShiftDnsProvider
 from providers.dns_ai import DnsAiProvider
 from providers.custom import CustomProvider
 
@@ -38,9 +40,11 @@ class ProviderManager:
             GeoHideProvider(region="EU", enabled=True, priority=18, cache_dir=self.cache_dir),
             ZapretDnsProvider(enabled=True, priority=17, cache_dir=self.cache_dir),
             GeoHideProvider(region="US", enabled=True, priority=16, cache_dir=self.cache_dir),
-            MalwDnsProvider(enabled=True, priority=15, cache_dir=self.cache_dir),
+            PerevalDnsProvider(enabled=True, priority=15, cache_dir=self.cache_dir),
             MagicDnsProvider(enabled=True, priority=14, cache_dir=self.cache_dir),
-            DnsAiProvider(enabled=True, priority=13, cache_dir=self.cache_dir),
+            MalwDnsProvider(enabled=True, priority=13, cache_dir=self.cache_dir),
+            WebShiftDnsProvider(enabled=True, priority=12, cache_dir=self.cache_dir),
+            DnsAiProvider(enabled=True, priority=11, cache_dir=self.cache_dir),
             CustomProvider('cloudflare-dns', 'Cloudflare DNS (1.1.1.1 / 1.0.0.1 DoH)',
                            CustomProvider.TYPE_DOH, 'https://cloudflare-dns.com/dns-query',
                            enabled=True, priority=3, cache_dir=self.cache_dir),
@@ -108,7 +112,8 @@ class ProviderManager:
         # Даже если пользователь отключил публичные DoH-резолверы в настройках,
         # сравниваем ответы сторонних DoH-провайдеров с эталонными публичными DNS.
         if (provider_id is None and not origin_ips and
-                any(p.id in {'dns-ai', 'malw-dns', 'geodema-dns', 'zapret-dns', 'magic-dns'} for p in sorted_providers)):
+                any(p.id in {'dns-ai', 'malw-dns', 'geodema-dns', 'zapret-dns', 'magic-dns',
+                             'pereval-dns', 'webshift-dns'} for p in sorted_providers)):
             public_resolvers = [self.providers[pid] for pid in self.PUBLIC_DNS_IDS if pid in self.providers]
             if public_resolvers:
                 extra_origins = parallel(

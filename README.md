@@ -10,7 +10,7 @@
 
 Скачайте последний портативный `DNS_Switcher_AI_Plus.exe` со страницы релизов:
 
-**[Скачать актуальную версию (Releases)](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest)** — текущая версия **1.2.1** (Windows 10 / 11, x64).
+**[Скачать актуальную версию (Releases)](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest)** — текущая версия **1.2.2** (Windows 10 / 11, x64).
 
 Установка не требуется:
 
@@ -36,8 +36,8 @@
 
 | Категория | Сервисы |
 | :--- | :--- |
-| **Нейросети и AI** | ChatGPT (OpenAI), Google Gemini, Claude (Anthropic), Google AI Studio & NotebookLM, Google Antigravity, Google Flow, Google Stitch, Grok, Cursor, GitHub Copilot, Microsoft Copilot, OpenRouter, Groq, Trae.ai, Manus, Camel AI, Hume AI, NVIDIA AI (NIM / NGC) |
-| **Разработка и работа** | JetBrains, Notion, DeepL, Adobe / Firefly, Make, Framer, Atlassian (Jira / Trello), AMD |
+| **Нейросети и AI** | ChatGPT (OpenAI), Google Gemini, Claude (Anthropic), Google AI Studio & NotebookLM, Google Antigravity, Google Flow, Google Stitch, Cursor, GitHub Copilot, Microsoft Copilot, OpenRouter, Groq, Trae.ai, Manus, Camel AI, Hume AI, NVIDIA AI (NIM / NGC) |
+| **Разработка и работа** | JetBrains, Notion, Miro, DeepL, Adobe / Firefly, Make, Framer, Atlassian (Jira / Trello), AMD |
 | **Медиа и прочее** | Spotify, CapCut, Slack, Imgur, Xbox (PC / Game Pass) |
 
 Через кнопку **«+ Добавить»** можно добавить любой другой сервис со своим списком доменов.
@@ -54,8 +54,10 @@
 | :--- | :--- | :--- |
 | **GeoHide (RU / EU / US)** | Региональные базы + кэш | [geohide.ru](https://geohide.ru/) |
 | **Geodema DNS** | DoH (`dns.geodema.love`) + кэш | `https://dns.geodema.love/dns-query` |
-| **MALW DNS** | DoH + список `hosts` | [ImMALWARE/dns.malw.link](https://github.com/ImMALWARE/dns.malw.link) |
+| **Перевал DNS** | DoH (`free.pereval.top`) + кэш | [pereval.top](https://pereval.top/) |
 | **MagicDNS** | DoH (`dns.magicdns.ru`) + кэш | [magicdns.ru](https://magicdns.ru/) |
+| **MALW DNS** | DoH + список `hosts` | [ImMALWARE/dns.malw.link](https://github.com/ImMALWARE/dns.malw.link) |
+| **WebShift DNS** | Plain DNS (`31.31.207.68`) + кэш | [dns.webshiftvpn.ru](https://dns.webshiftvpn.ru/) |
 | **DNS-AI** | DoH (`dns.dns-ai.ru`) + кэш | [dns-ai.ru](https://dns-ai.ru/) |
 | **Свой провайдер** | DoH, Plain DNS (`IP:port`), URL-список `hosts` или ручной IP | Добавляется в настройках |
 
@@ -94,7 +96,13 @@ DNS_Switcher_AI_Plus.exe --diagnose --output diagnostics.json
 ---
 
 <details>
-<summary><strong>История изменений (1.2.1 — 1.1.4)</strong></summary>
+<summary><strong>История изменений (1.2.2 — 1.1.4)</strong></summary>
+
+### 1.2.2
+- Добавлены новые провайдеры: **Перевал DNS** (`https://free.pereval.top/dns-query`, резервный DoH + кэш) и **WebShift DNS** (`31.31.207.68` + кэш).
+- В каталог сервисов добавлен **Miro** (`miro.com` и связанные домены).
+- **Улучшения фонового автоисправления и обновлений:** добавлена повторная контрольная проверка перед автозаменой маршрута, тихая проверка новой версии при запуске (пометка на кнопке «Настройки»), увеличен таймаут загрузки обновления (20 сек) и добавлена автоочистка старых `.previous-*` копий EXE.
+- Кнопка **«Сбросить DNS всех сервисов»** в настройках выделена красным для визуальной защиты от случайного нажатия.
 
 ### 1.2.1
 - Добавлен **Google Flow** (`flow.google.com`, `aisandbox-pa.googleapis.com`, `labs.google`) — открывает доступ к сайту и API, но не снимает региональное ограничение аккаунта Google (как и в случае с Google Stitch).
@@ -125,6 +133,6 @@ DNS_Switcher_AI_Plus.exe --diagnose --output diagnostics.json
 - Расширен список доменов ChatGPT / OpenAI.
 
 ### 1.1.4
-- Добавлены эталонные DoH-резолверы Cloudflare и Quad9, автоматический режим «Прямое подключение» без лишних записей `hosts`, обновлён каталог сервисов и улучшена проверка Claude, Grok, DeepL и ChatGPT.
+- Добавлены эталонные DoH-резолверы Cloudflare и Quad9, автоматический режим «Прямое подключение» без лишних записей `hosts`, обновлён каталог сервисов и улучшена проверка Claude, DeepL и ChatGPT.
 
 </details>

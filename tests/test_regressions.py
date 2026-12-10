@@ -240,7 +240,7 @@ class Regressions(unittest.TestCase):
         self.assertTrue({'steam', 'ea', 'battlenet', 'epicgames', 'xbox', 'playstation', 'twitter', 'youtube', 'discord', 'twitch', 'opencode', 'windsurf', 'disneyplus', 'paramountplus'}.isdisjoint({s.id for s in services}))
         self.assertEqual(len({s.id for s in services}), len(services))
         self.assertTrue({'canva', 'deezer', 'sora', 'elevenlabs', 'reve', 'cerebras', 'genspark', 'crunchyroll'}.isdisjoint({s.id for s in services}))
-        self.assertTrue({'deepl', 'make', 'grok', 'framer', 'antigravity', 'flow', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
+        self.assertTrue({'deepl', 'make', 'miro', 'framer', 'antigravity', 'flow', 'trae', 'camel', 'hume', 'adobe', 'copilot', 'aistudio', 'groq', 'nvidia', 'jetbrains', 'capcut', 'slack', 'atlassian'}.issubset({s.id for s in services}))
         gemini_domains = set(Catalog().get_service('gemini').domains)
         antigravity_domains = set(Catalog().get_service('antigravity').domains)
         self.assertTrue(gemini_domains.isdisjoint(antigravity_domains))
@@ -973,6 +973,34 @@ class Regressions(unittest.TestCase):
         entries = self.hm.parse_all_entries()
         self.assertEqual(entries.get('open.spot.test'), ['1.1.1.1'])
         self.assertEqual(entries.get('www.spot.test'), ['1.1.1.1'])
+
+    def test_confirm_failure_rechecks_before_replacing_route(self):
+        svc = ServiceDef(id='recheck', name='RecheckSvc', category='Test',
+                         primary_domain='recheck.example', domains=['recheck.example'])
+        self.hm.update_multiple_services([dict(
+            service_name=svc.name, target_ip='8.8.4.4', domains=['recheck.example'],
+            domain_ips={'recheck.example': '8.8.4.4'}, provider_name='Old', replace=True
+        )])
+        worker = VerificationWorker([svc], self.hm, self.providers, self.storage,
+                                    auto_fix=True, confirm_failure=True)
+        calls = {'n': 0}
+
+        def flaky_verify(ip, domain, path='/', timeout=3.0, cancellation=None,
+                         accepted_codes=(), redirects=2, redirect_resolver=None):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                return self._result(ip, domain, ServiceStatus.DEAD)
+            return self._result(ip, domain, ServiceStatus.OK)
+
+        with patch.object(worker.cancellation.event, 'wait', return_value=False), \
+             patch.object(self.providers, 'get_candidates',
+                          return_value=[CandidateIP('1.1.1.1', 'p2', 'New')]) as get_cands, \
+             patch.object(ServiceVerifier, 'verify_candidate', side_effect=flaky_verify):
+            worker.run()
+
+        self.assertEqual(calls['n'], 2)
+        get_cands.assert_not_called()
+        self.assertEqual(self.hm.parse_all_entries().get('recheck.example'), ['8.8.4.4'])
 
 
 if __name__ == '__main__':

@@ -13,6 +13,10 @@ QPushButton:disabled, QToolButton:disabled { color: #888890; background: #29292d
 QPushButton[class='primaryBtn'] { background: #397fe8; color: white; border-color: #397fe8; font-weight: 600; }
 QPushButton[class='primaryBtn']:hover { background: #4d8def; }
 QPushButton[class='primaryBtn']:disabled { background: #354965; border-color: #354965; }
+QPushButton[class='dangerBtn'] { background: #3b1d20; color: #fca5a5; border: 1px solid #991b1b; font-weight: 600; }
+QPushButton[class='dangerBtn']:hover { background: #522328; color: #fecaca; border-color: #dc2626; }
+QPushButton[class='dangerBtn']:pressed { background: #66282e; }
+QPushButton[class='dangerBtn']:disabled { color: #888890; background: #29292d; border-color: #424248; }
 QLineEdit, QComboBox, QSpinBox { background: #232326; border: 1px solid #424248; border-radius: 8px; padding: 9px 12px; selection-background-color: #397fe8; }
 QTabWidget::pane { border: none; padding-top: 10px; }
 QTabBar::tab { background: #232326; padding: 9px 18px; border: none; border-radius: 7px; margin-right: 4px; color: #aaaab2; }

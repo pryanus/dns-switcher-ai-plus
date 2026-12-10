@@ -124,6 +124,8 @@ class TestProviders(unittest.TestCase):
         with patch.object(GeoHideProvider, 'fetch_candidates', return_value=[CandidateIP('1.1.1.1', 'geohide-ru', 'GeoHide')]), \
              patch('providers.malw.MalwDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.magic.MagicDnsProvider.fetch_candidates', return_value=[]), \
+             patch('providers.pereval.PerevalDnsProvider.fetch_candidates', return_value=[]), \
+             patch('providers.webshift.WebShiftDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.geodema.GeodemaDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.zapret.ZapretDnsProvider.fetch_candidates', return_value=[]), \
              patch('providers.dns_ai.DnsAiProvider.fetch_candidates', return_value=[]), \
@@ -197,7 +199,7 @@ class TestProviders(unittest.TestCase):
         manager = ProviderManager()
         for pid in manager.PUBLIC_DNS_IDS:
             manager.set_provider_enabled(pid, False)
-        for pid in ('geohide-ru', 'geohide-eu', 'geohide-us', 'zapret-dns', 'malw-dns', 'magic-dns'):
+        for pid in ('geohide-ru', 'geohide-eu', 'geohide-us', 'zapret-dns', 'malw-dns', 'magic-dns', 'pereval-dns', 'webshift-dns'):
             manager.set_provider_enabled(pid, False)
         manager.set_provider_enabled('geodema-dns', True)
         manager.set_provider_enabled('dns-ai', True)
@@ -223,6 +225,27 @@ class TestProviders(unittest.TestCase):
                 self.assertEqual(ips, ['109.120.187.249'])
                 self.assertTrue(magic.update_database())
                 self.assertIsNotNone(magic.last_updated)
+
+    def test_pereval_and_webshift_providers_are_registered_and_update_db(self):
+        from providers.pereval import PerevalDnsProvider
+        from providers.webshift import WebShiftDnsProvider
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            manager = ProviderManager(cache_dir=tmp)
+            pereval = manager.get_provider('pereval-dns')
+            webshift = manager.get_provider('webshift-dns')
+            self.assertIsInstance(pereval, PerevalDnsProvider)
+            self.assertIsInstance(webshift, WebShiftDnsProvider)
+            self.assertTrue(pereval.enabled)
+            self.assertTrue(webshift.enabled)
+            with patch.object(pereval, 'resolve_domain_doh', return_value=['45.91.138.24', '0.0.0.0']):
+                self.assertEqual([c.ip for c in pereval.fetch_candidates('gemini.google.com')], ['45.91.138.24'])
+                self.assertTrue(pereval.update_database())
+                self.assertIsNotNone(pereval.last_updated)
+            with patch.object(webshift, 'resolve_domain_udp', return_value=['31.31.207.68', '127.0.0.1']):
+                self.assertEqual([c.ip for c in webshift.fetch_candidates('open.spotify.com')], ['31.31.207.68'])
+                self.assertTrue(webshift.update_database())
+                self.assertIsNotNone(webshift.last_updated)
 
 
 if __name__ == "__main__":

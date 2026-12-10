@@ -47,6 +47,8 @@ class MainWindow(QMainWindow):
             self.catalog.add_service_domains(sid, extra_domains)
         self._exiting = False
         self._session_results = {}
+        self._update_check_worker = None
+        self._available_update = None
 
         from core.updater import VERSION
         self.setWindowTitle(f'DNS Switcher AI+ {VERSION}')
@@ -68,12 +70,39 @@ class MainWindow(QMainWindow):
         if auto_check:
             from PySide6.QtCore import QTimer
             QTimer.singleShot(300, self._check_active_on_start)
+            QTimer.singleShot(3000, self._check_app_update_silent)
 
     def _check_active_on_start(self):
         services = [s for s in self.catalog.list_favorites()
                     if self.hosts_manager.get_service_current_ips([s.primary_domain]).get(s.primary_domain)]
         if services and self.active_worker is None:
             self._start_batch_worker(services, auto_fix=False, silent=True)
+
+    def _check_app_update_silent(self) -> None:
+        if self._exiting or self._update_check_worker is not None:
+            return
+        from core.updater import AppUpdateWorker
+        worker = AppUpdateWorker(release=None, parent=self)
+        self._update_check_worker = worker
+        worker.completed.connect(self._on_silent_update_checked)
+        worker.finished.connect(self._on_silent_update_finished)
+        worker.start()
+
+    def _on_silent_update_checked(self, result: dict) -> None:
+        if self._exiting or not isinstance(result, dict):
+            return
+        if result.get('available') and result.get('version'):
+            self._available_update = result
+            ver = result['version']
+            self.settings_btn.setText(f'Настройки · v{ver}')
+            self.settings_btn.setStyleSheet('font-size: 14px; border-color: #397fe8; color: #99c0fa;')
+            self.settings_btn.setToolTip(f'Доступно обновление v{ver} — откройте Настройки → Обновление')
+
+    def _on_silent_update_finished(self) -> None:
+        worker = self._update_check_worker
+        self._update_check_worker = None
+        if worker:
+            worker.deleteLater()
 
     def _init_ui(self) -> None:
         self.central_widget = QWidget(self)
@@ -251,6 +280,7 @@ class MainWindow(QMainWindow):
             parent=self
         )
         self.monitor_thread.service_updated.connect(self._on_monitor_service_result)
+        self.monitor_thread.service_alert.connect(self._on_monitor_alert)
         self.monitor_thread.start()
 
     def _on_monitor_service_result(self, service_id: str, result: VerificationResult, prov_name: str) -> None:
@@ -264,7 +294,8 @@ class MainWindow(QMainWindow):
             card.set_verification_result(result, provider_name=prov_name)
 
     def _on_monitor_alert(self, s_name: str, status: str, details: str) -> None:
-        self._populate_services()
+        if hasattr(self, 'note_label') and details:
+            self.note_label.setText(f'{s_name}: {status} · {details}')
 
     def _populate_services(self) -> None:
         if not hasattr(self, 'count_label'):
@@ -611,6 +642,9 @@ class MainWindow(QMainWindow):
             provider_manager=self.provider_manager,
             parent=self
         )
+        if self._available_update:
+            dlg._app_update_ready(self._available_update)
+            dlg.install_app_btn.setEnabled(True)
         dlg.app_update_requested.connect(self._install_app_update)
         dlg.hosts_imported.connect(self._on_hosts_imported)
         dlg.backup_restored.connect(self._populate_services)
@@ -707,6 +741,8 @@ class MainWindow(QMainWindow):
             self.monitor_thread.stop()
         if self.active_worker:
             self.active_worker.cancel()
+        if self._update_check_worker:
+            self._update_check_worker.cancel()
         from PySide6.QtCore import QTimer, QThread
         from PySide6.QtWidgets import QApplication
         def finish():

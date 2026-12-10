@@ -16,7 +16,7 @@ import httpx
 from PySide6.QtCore import QThread, Signal
 from core.network import Cancellation, Cancelled
 
-VERSION = '1.2.1'
+VERSION = '1.2.2'
 REPOSITORY = 'pryanus/dns-switcher-ai-plus'
 ASSET_NAME = 'DNS_Switcher_AI_Plus.exe'
 API_URL = f'https://api.github.com/repos/{REPOSITORY}/releases/latest'
@@ -129,7 +129,8 @@ class AppUpdateWorker(QThread):
 
     def run(self):
         try:
-            with httpx.Client(timeout=httpx.Timeout(5, connect=4), follow_redirects=False,
+            timeout = httpx.Timeout(20.0, connect=8.0) if self.release else httpx.Timeout(6.0, connect=4.0)
+            with httpx.Client(timeout=timeout, follow_redirects=False,
                     headers={'User-Agent': 'DNS-Switcher-AI-Plus/' + VERSION,
                              'Accept': 'application/vnd.github+json', 'Cache-Control': 'no-cache'}) as client:
                 if self.release:
@@ -182,6 +183,10 @@ try {{
     }}
   }};
   if (-not $installed) {{ throw ('Executable is still locked: ' + $lastError) }};
+  $tDir = [System.IO.Path]::GetDirectoryName($target);
+  $tName = [System.IO.Path]::GetFileName($target);
+  $bName = [System.IO.Path]::GetFileName($backup);
+  if ($tDir) {{ Get-ChildItem -LiteralPath $tDir -File -ErrorAction SilentlyContinue | Where-Object {{ $_.Name -like ($tName + '.previous-*') -and $_.Name -ne $bName }} | Remove-Item -Force -ErrorAction SilentlyContinue }};
   if ({args}.Length -gt 0) {{ Start-Process -FilePath $target -ArgumentList {args} -WindowStyle Normal }}
   else {{ Start-Process -FilePath $target -WindowStyle Normal }};
 }} catch {{

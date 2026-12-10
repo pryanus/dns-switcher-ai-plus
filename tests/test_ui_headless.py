@@ -331,6 +331,15 @@ class TestUIHeadless(unittest.TestCase):
         saved_cp = next(p for p in StorageManager(str(self.data_dir)).config.custom_providers if p['id'] == 'custom_toggle_test')
         self.assertFalse(saved_cp['enabled'])
 
+    def test_danger_reset_button_and_silent_update_indicator(self):
+        dlg = SettingsDialog(self.storage, self.hosts_mgr, self.provider_mgr, parent=self.window)
+        try:
+            self.assertEqual(dlg.reset_all_dns_btn.property('class'), 'dangerBtn')
+        finally:
+            dlg.close()
+        self.window._on_silent_update_checked({'available': True, 'version': '9.9.9', 'size': 1048576})
+        self.assertIn('v9.9.9', self.window.settings_btn.text())
+        self.assertEqual(self.window._available_update['version'], '9.9.9')
 
 
 if __name__ == "__main__":
