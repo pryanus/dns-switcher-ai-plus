@@ -54,7 +54,6 @@
 | :--- | :--- | :--- |
 | **GeoHide (RU / EU / US)** | Региональные базы + кэш | [geohide.ru](https://geohide.ru/) |
 | **Geodema DNS** | DoH (`dns.geodema.love`) + кэш | `https://dns.geodema.love/dns-query` |
-| **Zapret DNS** | DoH (`dns.zapret.moe`) + кэш | [dns.zapret.moe](https://dns.zapret.moe/) |
 | **MALW DNS** | DoH + список `hosts` | [ImMALWARE/dns.malw.link](https://github.com/ImMALWARE/dns.malw.link) |
 | **MagicDNS** | DoH (`dns.magicdns.ru`) + кэш | [magicdns.ru](https://magicdns.ru/) |
 | **DNS-AI** | DoH (`dns.dns-ai.ru`) + кэш | [dns-ai.ru](https://dns-ai.ru/) |
@@ -112,8 +111,7 @@ DNS_Switcher_AI_Plus.exe --diagnose --output diagnostics.json
 - Поддержка 4-компонентных версий в модуле автообновления.
 
 ### 1.1.8
-- Возвращён обновлённый **Zapret DNS** (`https://dns.zapret.moe/dns-query`).
-- Улучшена проверка API `generativelanguage.googleapis.com` для Google Gemini.
+- Обновлён пул встроенных DoH-провайдеров и улучшена проверка API `generativelanguage.googleapis.com` для Google Gemini.
 
 ### 1.1.7
 - Добавлен автозапуск с правами администратора через Планировщик заданий Windows (`--minimized`, без окна UAC).
