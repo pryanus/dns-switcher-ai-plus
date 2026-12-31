@@ -197,7 +197,49 @@ class HostsManager:
         backup_file = self.backup_dir / backup_filename
 
         shutil.copy2(str(self.hosts_path), str(backup_file))
+        if tag != "manual":
+            self.prune_auto_backups()
         return backup_file
+
+    MAX_AUTO_BACKUPS = 15
+
+    def prune_auto_backups(self, keep: int = MAX_AUTO_BACKUPS) -> int:
+        """Keeps only the newest `keep` automatic backups; preserves manual backups."""
+        if not self.backup_dir.exists() or keep < 0:
+            return 0
+        auto_files = [
+            p for p in self.backup_dir.glob("hosts.bak_*")
+            if p.is_file() and "_manual_" not in p.name
+        ]
+        if len(auto_files) <= keep:
+            return 0
+        auto_files.sort(key=lambda p: (p.stat().st_mtime, p.name), reverse=True)
+        removed = 0
+        for old in auto_files[keep:]:
+            try:
+                old.unlink()
+                removed += 1
+            except OSError:
+                pass
+        return removed
+
+    @locked
+    def clear_backups(self, include_manual: bool = False) -> int:
+        """Deletes backups in backup_dir; keeps manual backups unless include_manual=True."""
+        if not self.backup_dir.exists():
+            return 0
+        removed = 0
+        for p in list(self.backup_dir.glob("hosts.bak_*")):
+            if not p.is_file():
+                continue
+            if not include_manual and "_manual_" in p.name:
+                continue
+            try:
+                p.unlink()
+                removed += 1
+            except OSError:
+                pass
+        return removed
 
     def list_backups(self) -> List[Dict[str, any]]:
         """Lists all existing backups sorted newest first."""

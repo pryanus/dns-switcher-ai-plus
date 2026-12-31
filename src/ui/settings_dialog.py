@@ -291,11 +291,19 @@ class SettingsDialog(QDialog):
         layout.addWidget(self.backups_list)
         self._refresh_backups_list()
 
-        # Restore button
+        # Restore & clear buttons
+        bak_btn_row = QHBoxLayout()
         restore_btn = QPushButton("Восстановить выбранный бэкап", self)
         restore_btn.setCursor(Qt.PointingHandCursor)
         restore_btn.clicked.connect(self._on_restore_backup)
-        layout.addWidget(restore_btn)
+        bak_btn_row.addWidget(restore_btn, 1)
+
+        self.clear_backups_btn = QPushButton("Очистить авто-бэкапы", self)
+        self.clear_backups_btn.setCursor(Qt.PointingHandCursor)
+        self.clear_backups_btn.setToolTip("Удалить автоматические резервные копии (ручные бэкапы сохранятся).")
+        self.clear_backups_btn.clicked.connect(self._on_clear_backups)
+        bak_btn_row.addWidget(self.clear_backups_btn)
+        layout.addLayout(bak_btn_row)
 
     def _reset_all_dns(self):
         if not self.provider_manager.operation_lock.acquire(blocking=False):
@@ -451,6 +459,18 @@ class SettingsDialog(QDialog):
                 self.backup_restored.emit()
             except Exception as e:
                 QMessageBox.critical(self, "Ошибка", f"Ошибка восстановления: {e}")
+
+    def _on_clear_backups(self) -> None:
+        confirm = QMessageBox.question(
+            self,
+            "Очистка бэкапов",
+            "Удалить все автоматические резервные копии hosts?\nРучные бэкапы останутся нетронутыми.",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if confirm == QMessageBox.Yes:
+            removed = self.hosts_manager.clear_backups(include_manual=False)
+            self._refresh_backups_list()
+            QMessageBox.information(self, "Очистка бэкапов", f"Удалено автоматических копий: {removed}.")
 
     def _on_import_hosts(self) -> None:
         path, _ = QFileDialog.getOpenFileName(

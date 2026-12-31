@@ -39,8 +39,10 @@ class TestProviders(unittest.TestCase):
         import json
         from core.catalog import Catalog
         from core.validation import parse_hosts
+        from providers.magic import MagicDnsProvider
         assets = Path(__file__).resolve().parents[1] / 'src/assets'
         known = set(parse_hosts((assets / 'malw_hosts.txt').read_text(encoding='utf-8')))
+        known.update(MagicDnsProvider.WARMUP_DOMAINS)
         for region in ('ru', 'eu', 'us'):
             known.update(parse_hosts((assets / f'geohide_{region}.txt').read_text(encoding='utf-8')))
         zapret_rows = json.loads((assets / 'zapret_services.json').read_text(encoding='utf-8'))
@@ -246,6 +248,38 @@ class TestProviders(unittest.TestCase):
                 self.assertEqual([c.ip for c in webshift.fetch_candidates('open.spotify.com')], ['31.31.207.68'])
                 self.assertTrue(webshift.update_database())
                 self.assertIsNotNone(webshift.last_updated)
+
+    def test_native_origin_cidr_and_subnet_filtering_and_cooldown(self):
+        manager = ProviderManager()
+        for p in manager.list_providers():
+            p.enabled = False
+        magic = manager.get_provider('magic-dns')
+        webshift = manager.get_provider('webshift-dns')
+        magic.enabled = True
+        webshift.enabled = True
+
+        # Native Google/DuckDuckGo/Fastly CIDRs and /24 match of origin are filtered out
+        fake_batch = [
+            CandidateIP('209.85.233.101', 'magic-dns', 'MagicDNS'),
+            CandidateIP('52.142.124.215', 'magic-dns', 'MagicDNS'),
+            CandidateIP('151.101.195.42', 'magic-dns', 'MagicDNS'),
+            CandidateIP('198.51.100.77', 'magic-dns', 'MagicDNS'),
+            CandidateIP('109.120.187.249', 'magic-dns', 'MagicDNS'),
+        ]
+
+        def timeout_fetch(_domain):
+            webshift.last_error = 'The DNS operation timed out.'
+            return []
+
+        with patch.object(CustomProvider, '_resolve_doh', return_value=['198.51.100.12']), \
+             patch.object(magic, 'fetch_candidates', return_value=fake_batch), \
+             patch.object(webshift, 'fetch_candidates', side_effect=timeout_fetch) as ws_fetch:
+            cands = manager.get_candidates('labs.google.com')
+            self.assertEqual([c.ip for c in cands], ['109.120.187.249'])
+            self.assertEqual(ws_fetch.call_count, 1)
+            # Second domain should skip webshift immediately due to cooldown
+            manager.get_candidates('duck.ai')
+            self.assertEqual(ws_fetch.call_count, 1)
 
 
 if __name__ == "__main__":

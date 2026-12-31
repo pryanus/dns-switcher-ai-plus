@@ -5,6 +5,7 @@ ProviderManager: Coordinates multiple DNS/SNI providers, prioritizes results, ha
 from typing import Dict, List, Optional
 from pathlib import Path
 from threading import RLock
+import ipaddress
 import time
 from core.network import parallel
 from core.validation import public_ip
@@ -23,11 +24,47 @@ from providers.custom import CustomProvider
 
 class ProviderManager:
     PUBLIC_DNS_IDS = {'google-public-dns', 'cloudflare-dns', 'quad9-dns'}
+    COOLDOWN_PROVIDER_IDS = {
+        'pereval-dns', 'magic-dns', 'geodema-dns', 'zapret-dns', 'dns-ai', 'webshift-dns'
+    }
+    NATIVE_ORIGIN_NETS = tuple(ipaddress.ip_network(cidr) for cidr in (
+        '142.250.0.0/15',   # Google
+        '172.217.0.0/16',   # Google
+        '209.85.128.0/17',  # Google
+        '216.58.192.0/19',  # Google
+        '108.177.0.0/17',   # Google
+        '74.125.0.0/16',    # Google
+        '35.186.224.0/24',  # Spotify GCP
+        '151.101.0.0/16',   # Fastly CDN
+        '146.75.0.0/16',    # Fastly CDN
+        '199.232.0.0/16',   # Fastly CDN
+        '52.142.124.0/24',  # DuckDuckGo Azure
+        '40.114.177.0/24',  # DuckDuckGo Azure
+    ))
+
+    @classmethod
+    def _is_native_origin(cls, ip_str: str, origin_ips: set) -> bool:
+        if ip_str in origin_ips:
+            return True
+        try:
+            addr = ipaddress.ip_address(ip_str)
+        except ValueError:
+            return False
+        if addr.version != 4:
+            return False
+        if any(addr in net for net in cls.NATIVE_ORIGIN_NETS):
+            return True
+        if origin_ips:
+            prefix = ip_str.rsplit('.', 1)[0] + '.'
+            if any(orig.startswith(prefix) for orig in origin_ips):
+                return True
+        return False
 
     def __init__(self, cache_dir: Optional[str] = None):
         self.operation_lock = RLock()
         self.cache_dir = cache_dir
         self._recent = {}
+        self._provider_cooldown: Dict[str, float] = {}
         self.discovery = {}
         self.origin_ips: Dict[str, List[str]] = {}
         self.providers: Dict[str, BaseProvider] = {}
@@ -35,16 +72,16 @@ class ProviderManager:
 
     def _init_default_providers(self) -> None:
         defaults = [
-            GeoHideProvider(region="RU", enabled=True, priority=20, cache_dir=self.cache_dir),
-            GeodemaDnsProvider(enabled=True, priority=19, cache_dir=self.cache_dir),
-            GeoHideProvider(region="EU", enabled=True, priority=18, cache_dir=self.cache_dir),
-            ZapretDnsProvider(enabled=True, priority=17, cache_dir=self.cache_dir),
-            GeoHideProvider(region="US", enabled=True, priority=16, cache_dir=self.cache_dir),
-            PerevalDnsProvider(enabled=True, priority=15, cache_dir=self.cache_dir),
-            MagicDnsProvider(enabled=True, priority=14, cache_dir=self.cache_dir),
+            MagicDnsProvider(enabled=True, priority=22, cache_dir=self.cache_dir),
+            PerevalDnsProvider(enabled=True, priority=21, cache_dir=self.cache_dir),
+            GeodemaDnsProvider(enabled=True, priority=20, cache_dir=self.cache_dir),
+            ZapretDnsProvider(enabled=True, priority=19, cache_dir=self.cache_dir),
+            DnsAiProvider(enabled=True, priority=18, cache_dir=self.cache_dir),
+            GeoHideProvider(region="RU", enabled=True, priority=16, cache_dir=self.cache_dir),
+            GeoHideProvider(region="EU", enabled=True, priority=15, cache_dir=self.cache_dir),
+            GeoHideProvider(region="US", enabled=True, priority=14, cache_dir=self.cache_dir),
             MalwDnsProvider(enabled=True, priority=13, cache_dir=self.cache_dir),
             WebShiftDnsProvider(enabled=True, priority=12, cache_dir=self.cache_dir),
-            DnsAiProvider(enabled=True, priority=11, cache_dir=self.cache_dir),
             CustomProvider('cloudflare-dns', 'Cloudflare DNS (1.1.1.1 / 1.0.0.1 DoH)',
                            CustomProvider.TYPE_DOH, 'https://cloudflare-dns.com/dns-query',
                            enabled=True, priority=3, cache_dir=self.cache_dir),
@@ -96,10 +133,23 @@ class ProviderManager:
 
         def fetch(provider):
             key = (provider.id, domain)
+            now = time.monotonic()
             cached = self._recent.get(key)
-            if cached and time.monotonic() - cached[0] < 60:
+            if cached and now - cached[0] < 60:
                 return cached[1]
+            if provider.id in self.COOLDOWN_PROVIDER_IDS:
+                until = self._provider_cooldown.get(provider.id, 0.0)
+                if now < until:
+                    cached_ips = getattr(provider, '_ip_cache', {}).get(domain.strip().lower(), [])
+                    return [CandidateIP(ip, provider.id, provider.name) for ip in cached_ips
+                            if ip not in ('0.0.0.0', '127.0.0.1')]
             value = provider.fetch_candidates(domain)
+            if provider.id in self.COOLDOWN_PROVIDER_IDS:
+                err = (provider.last_error or '').lower()
+                if not value and any(tok in err for tok in ('timed out', 'timeout', 'connect', 'winerror', 'getaddrinfo', 'eof')):
+                    self._provider_cooldown[provider.id] = time.monotonic() + 90.0
+                elif value:
+                    self._provider_cooldown.pop(provider.id, None)
             self._recent[key] = (time.monotonic(), value)
             return value
 
@@ -132,7 +182,7 @@ class ProviderManager:
         self.discovery[domain] = [dict(provider=p.name, ips=[c.ip for c in (batch or [])],
             cache_age_seconds=age(p), stale=age(p) is None or age(p) > 86400,
             state='SKIPPED' if batch is None else 'FOUND' if batch else 'SOURCE_ERROR' if p.last_error else 'UNSUPPORTED',
-            excluded_ips=[c.ip for c in (batch or []) if p.id in self.PUBLIC_DNS_IDS or c.ip in origin_ips],
+            excluded_ips=[c.ip for c in (batch or []) if p.id in self.PUBLIC_DNS_IDS or self._is_native_origin(c.ip, origin_ips)],
             filter_reason='Нативный DNS-ответ не подтверждает поддержку обхода',
             error=p.last_error, last_updated=p.last_updated) for p, batch in zip(sorted_providers, batches)]
         by_ip = {}
@@ -144,7 +194,7 @@ class ProviderManager:
                         c.ip = public_ip(c.ip)
                     except ValueError:
                         continue
-                    if p.id in self.PUBLIC_DNS_IDS or c.ip in origin_ips:
+                    if p.id in self.PUBLIC_DNS_IDS or self._is_native_origin(c.ip, origin_ips):
                         continue
                     if c.ip not in seen_ips:
                         seen_ips.add(c.ip)
@@ -199,6 +249,7 @@ class ProviderManager:
 
     def update_all_databases(self, cancellation=None) -> Dict[str, bool]:
         """Runs update for all enabled providers."""
+        self._provider_cooldown.clear()
         providers = [p for p in self.providers.values() if p.enabled]
         def update(provider):
             try:

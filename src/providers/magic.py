@@ -25,7 +25,13 @@ class MagicDnsProvider(BaseProvider):
         "claude.ai",
         "daily-cloudcode-pa.googleapis.com",
         "flow.google.com",
+        "www.flowmusic.app",
         "aisandbox-pa.googleapis.com",
+        "duck.ai",
+        "open.spotify.com",
+        "apresolve.spotify.com",
+        "clienttoken.spotify.com",
+        "dealer.spotify.com",
     )
 
     def __init__(

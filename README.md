@@ -10,7 +10,7 @@
 
 Скачайте последний портативный `DNS_Switcher_AI_Plus.exe` со страницы релизов:
 
-**[Скачать актуальную версию (Releases)](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest)** — текущая версия **1.2.2** (Windows 10 / 11, x64).
+**[Скачать актуальную версию (Releases)](https://github.com/pryanus/dns-switcher-ai-plus/releases/latest)** — текущая версия **1.2.3** (Windows 10 / 11, x64).
 
 Установка не требуется:
 
@@ -36,7 +36,7 @@
 
 | Категория | Сервисы |
 | :--- | :--- |
-| **Нейросети и AI** | ChatGPT (OpenAI), Google Gemini, Claude (Anthropic), Google AI Studio & NotebookLM, Google Antigravity, Google Flow, Google Stitch, Cursor, GitHub Copilot, Microsoft Copilot, OpenRouter, Groq, Trae.ai, Manus, Camel AI, Hume AI, NVIDIA AI (NIM / NGC) |
+| **Нейросети и AI** | ChatGPT (OpenAI), Google Gemini, Claude (Anthropic), Google AI Studio & NotebookLM, Google Antigravity, Google Flow (включая Flow Music), Duck.ai, Google Stitch, Cursor, GitHub Copilot, Microsoft Copilot, OpenRouter, Groq, Trae.ai, Manus, Camel AI, Hume AI, NVIDIA AI (NIM / NGC) |
 | **Разработка и работа** | JetBrains, Notion, DeepL, Adobe / Firefly, Make, Framer, Atlassian (Jira / Trello), AMD |
 | **Медиа и прочее** | Spotify, CapCut, Slack, Imgur, Xbox (PC / Game Pass) |
 
@@ -96,7 +96,14 @@ DNS_Switcher_AI_Plus.exe --diagnose --output diagnostics.json
 ---
 
 <details>
-<summary><strong>История изменений (1.2.2 — 1.1.4)</strong></summary>
+<summary><strong>История изменений (1.2.3 — 1.1.4)</strong></summary>
+
+### 1.2.3
+- **Расширены списки доменов:** добавлены критичные домены **Spotify** (`apresolve.spotify.com`, `clienttoken.spotify.com`, `dealer.spotify.com`, `gew4-*`, `open.spotifycdn.com`), домены **Flow Music** (`flowmusic.app`, `www.flowmusic.app`, `flowmusic.google`) в **Google Flow**, а также недостающие поддомены **Claude**, **DeepL** и **JetBrains**.
+- **Добавлен сервис Duck.ai** (`duck.ai`, `www.duck.ai`) в каталог нейросетей.
+- **Усилена фильтрация и ускорен подбор:** нативные IP Google, Fastly и DuckDuckGo теперь фильтруются по `/24` и CIDR-диапазонам и не попадают в `hosts`; живые DoH-провайдеры подняты по приоритету, а при таймауте провайдера включается 90-секундный cooldown.
+- **Авто-ротация бэкапов `hosts`:** автоматически хранятся только 15 последних автобэкапов (ручные не удаляются), а на вкладке «Бэкапы hosts» появилась кнопка **«Очистить авто-бэкапы»**.
+- **Интерфейс:** обновлён цвет кнопки **«Сбросить DNS всех сервисов»** (чистый бордово-малиновый с белым текстом).
 
 ### 1.2.2
 - Добавлены новые провайдеры: **Перевал DNS** (`https://free.pereval.top/dns-query`, резервный DoH + кэш) и **WebShift DNS** (`31.31.207.68` + кэш).

@@ -125,6 +125,22 @@ class TestHostsManager(unittest.TestCase):
         self.assertEqual(self.test_hosts.read_bytes(), original)
         self.assertIn("t.me", self.manager.parse_all_entries())
 
+    def test_auto_backup_rotation_keeps_manual_and_prunes_old_auto(self):
+        self.manager.create_backup(tag="manual")
+        self.manager.create_backup(tag="manual")
+        for _ in range(20):
+            self.manager.create_backup(tag="update")
+        all_baks = list(self.manager.backup_dir.glob("hosts.bak_*"))
+        manual_baks = [p for p in all_baks if "_manual_" in p.name]
+        auto_baks = [p for p in all_baks if "_manual_" not in p.name]
+        self.assertEqual(len(manual_baks), 2)
+        self.assertEqual(len(auto_baks), self.manager.MAX_AUTO_BACKUPS)
+        removed = self.manager.clear_backups(include_manual=False)
+        self.assertEqual(removed, self.manager.MAX_AUTO_BACKUPS)
+        remaining = list(self.manager.backup_dir.glob("hosts.bak_*"))
+        self.assertEqual(len(remaining), 2)
+        self.assertTrue(all("_manual_" in p.name for p in remaining))
+
 
 if __name__ == "__main__":
     unittest.main()
